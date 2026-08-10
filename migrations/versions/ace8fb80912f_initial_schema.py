@@ -9,8 +9,8 @@ from typing import Sequence, Union
 
 from alembic import op
 
-from app.database import Base
 from app import models  # noqa: F401
+from app.database import Base
 
 revision: str = "ace8fb80912f"
 down_revision: Union[str, None] = None

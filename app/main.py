@@ -31,7 +31,6 @@ from .routes import (
 from .seed import seed_database
 from .web import render
 
-
 APP_ENV = os.getenv("APP_ENV", "development").strip().lower()
 IS_PRODUCTION = APP_ENV in {"prod", "production", "producao", "produção"}
 SESSION_SECRET = os.getenv("SECRET_KEY")

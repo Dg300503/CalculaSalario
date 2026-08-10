@@ -5,7 +5,7 @@ from logging.config import fileConfig
 from alembic import context
 
 from app import models  # noqa: F401
-from app.database import Base, DATABASE_URL, engine
+from app.database import DATABASE_URL, Base, engine
 
 config = context.config
 if config.config_file_name is not None:

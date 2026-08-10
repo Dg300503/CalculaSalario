@@ -5,7 +5,6 @@ from sqlalchemy.orm import Session
 
 from .models import Payroll
 
-
 LOCK_MESSAGE = (
     "Este cadastro foi utilizado por uma folha fechada e não pode ser alterado. "
     "Crie uma nova versão com outra vigência para preservar o histórico."
