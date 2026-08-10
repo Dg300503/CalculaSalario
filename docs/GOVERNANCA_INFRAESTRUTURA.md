@@ -23,7 +23,7 @@ ambiente descartável, com alvo explícito e sem dados que precisem ser preserva
 
 | Papel | Responsável | Estado |
 |---|---|---|
-| Proprietário funcional | A definir | Pendente |
+| Proprietário funcional | Daniel Cruz | Versionado |
 | Responsável técnico | Nauter Daguier | Versionado |
 | Aprovador de produção | Daniel Cruz | Versionado |
 | Substituto técnico | Bernardo Garcia Marques | Versionado |
@@ -90,9 +90,10 @@ Inspeção SSH somente leitura:
 | Disco raiz | 70 GB totais, 58 GB disponíveis e 13% utilizados. |
 | Docker | Serviço ativo; cliente Docker 29.6.2; Compose 5.3.1. |
 | Portas | `5180`, `9443` e `22` ocupadas; `5181` livre. |
-| DNS | `centrasa.corp` não resolveu para `192.168.100.15`; retornou somente endereço IPv6. |
+| DNS | `centrasa.corp` é o domínio raiz e resolve para múltiplos endereços; não deve ser redirecionado para o `srvinfra`. |
 | Caminhos propostos | Ainda ausentes, sem colisão observada. |
 | Containers, imagens e volumes | Pendentes; a conta humana exige `sudo` para consultar o Docker Engine. |
+| Serviço existente na porta 5180 | Acesso por `192.168.100.15:5180` respondeu HTTP 302; acesso por `centrasa.corp:5180` não conectou a partir do `t001521`. |
 
 ## 3. Acesso SSH e administração
 
@@ -246,7 +247,7 @@ de `Pendente` para `Verificado`.
 | Log local | `/var/log/calcula-salario-deploy.log` | Pendente — ausente no host |
 | Bind e porta | `192.168.100.15:5181` | Verificado — porta livre |
 | URL por IP | `http://192.168.100.15:5181` | Pendente de deploy e teste |
-| URL por nome | `http://centrasa.corp:5181` | Pendente de correção DNS e teste |
+| URL por nome opcional | `http://calcula-salario.centrasa.corp:5181` | Pendente de novo registro DNS, sem bloquear o deploy |
 | Proxy e TLS iniciais | Sem proxy; HTTP; `HTTPS_ONLY=false` | Versionado |
 
 O arquivo persistente de ambiente conterá segredos e configuração operacional,
@@ -266,10 +267,11 @@ HTTPS_ONLY=false
 PROXY_HEADERS=false
 ```
 
-O DNS interno deve resolver `centrasa.corp` para `192.168.100.15`. A inspeção
-de 2026-08-10 retornou apenas um endereço IPv6, portanto o nome não será usado
-como evidência de aceite até a correção DNS. Enquanto isso, o teste controlado
-pode usar o IP. Como não haverá proxy inicialmente, a porta `5181` fará parte
+O domínio raiz `centrasa.corp` resolve para múltiplos endereços da infraestrutura
+e não será alterado. A URL inicial e canônica desta fase será
+`http://192.168.100.15:5181`. Se for desejado acesso por nome, deve ser criado um
+novo registro A dedicado, `calcula-salario.centrasa.corp`, apontando para
+`192.168.100.15`. Como não haverá proxy inicialmente, a porta `5181` fará parte
 da URL. A porta `5180` permanece reservada para o serviço já existente.
 
 O Compose de produção deverá usar `image: calcula-salario:${CALCULA_SALARIO_IMAGE_TAG}`
@@ -336,13 +338,19 @@ Objetivos operacionais iniciais definidos para o projeto:
 - retenção local de 30 backups diários e 12 backups mensais;
 - ao menos uma cópia criptografada fora do `srvinfra`.
 
+O backup primário permanece no próprio `srvinfra` para restaurações rápidas.
+Entretanto, uma cópia somente no mesmo servidor não protege contra perda do
+disco, comprometimento, exclusão acidental abrangente ou indisponibilidade total
+do host. Por isso a governança mantém uma segunda cópia fora do servidor.
+
 O destino e o custodiante externos estão definidos abaixo. A proteção permanece
 `Pendente` até a primeira cópia ser transferida, descriptografada e restaurada
 com sucesso em ambiente isolado.
 
-### 8.2 Cópia externa no `t001521`
+### 8.2 Cópia externa provisória no `t001521`
 
-O destino aprovado é o computador Windows `t001521`, no diretório:
+Na ausência de NAS, servidor de backup ou storage dedicado, o destino externo
+provisório é o computador Windows `t001521`, no diretório:
 
 ```text
 C:\Users\t001521\Backups\CalculaSalario
@@ -395,7 +403,7 @@ observada no Portainer.
 Em uma janela controlada:
 
 1. confirmar no host que não existem containers, projeto Compose ou volume com nomes conflitantes;
-2. confirmar que `5181` está livre e que `centrasa.corp` resolve para o host;
+2. confirmar que `5181` está livre;
 3. instalar diretórios, ambiente, scripts e permissões root-owned;
 4. construir a imagem versionada no `srvinfra`;
 5. criar o volume PostgreSQL e subir `db` e `app` pelo Compose;
@@ -434,7 +442,7 @@ responsáveis, não inferidos pela automação.
 
 | Demanda | Estado | Dono | Risco | Dependências | Evidência esperada | Revalidar em |
 |---|---|---|---|---|---|---|
-| Validar host, DNS, porta 5181 e HTTP sem proxy | Pendente | Nauter Daguier | Alto | Acesso ao `srvinfra` e DNS interno | Inventário e healthcheck pela URL definida | A definir |
+| Validar host, porta 5181 e HTTP sem proxy | Pendente | Nauter Daguier | Alto | Acesso ao `srvinfra` | Inventário e healthcheck pela URL por IP | A definir |
 | Consolidar lint, formato, cobertura e auditoria no CI | Pendente | Nauter Daguier | Médio | Escolha das ferramentas e limiar | Workflow verde em PR | A definir |
 | Incluir Bash e ShellCheck no CI | Pendente | Nauter Daguier | Médio | ShellCheck no runner hospedado | Workflow rejeita script inválido | A definir |
 | Implementar validação de Release, tag, `VERSION` e SHA | Pendente | Nauter Daguier | Alto | Política SemVer | Releases válidas e inválidas testadas | A definir |
@@ -456,13 +464,12 @@ responsáveis, não inferidos pela automação.
 Os pontos abaixo ainda precisam ser confirmados durante a preparação para
 executar a governança de produção sem suposições arriscadas:
 
-1. correção do DNS interno de `centrasa.corp` para `192.168.100.15`;
-2. sessão administrativa com `sudo` para inventariar Docker/Portainer e executar o bootstrap;
-3. proprietário funcional do sistema;
-4. janela de mudança e canal de comunicação de incidentes;
-5. instalação do `age` no `srvinfra` e no `t001521`, seguida da geração local da chave;
-6. ambiente disponível para restore drill e simulações de falha;
-7. plano para aplicar a formatação Ruff aos 28 arquivos preexistentes sem misturar a mudança mecânica com alterações funcionais.
+1. sessão administrativa com `sudo` para inventariar Docker/Portainer e executar o bootstrap;
+2. janela de mudança e canal de comunicação de incidentes;
+3. instalação do `age` no `srvinfra` e no `t001521`, seguida da geração local da chave;
+4. ambiente disponível para restore drill e simulações de falha;
+5. plano para aplicar a formatação Ruff aos 28 arquivos preexistentes sem misturar a mudança mecânica com alterações funcionais;
+6. opcionalmente, criação do registro A `calcula-salario.centrasa.corp`.
 
 Até essas respostas existirem, é possível evoluir e testar CI e scripts em
 ambiente isolado, mas não instalar runner ou sudoers nem executar deploy de
