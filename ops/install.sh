@@ -37,7 +37,7 @@ if [[ ! -e "${env_file}" ]]; then
     umask 077
     {
         echo 'COMPOSE_PROJECT_NAME=calcula-salario'
-        echo 'CALCULA_SALARIO_IMAGE_TAG=1.1.0'
+        echo 'CALCULA_SALARIO_IMAGE_TAG=1.1.1'
         echo 'CALCULA_SALARIO_BIND_IP=192.168.100.15'
         echo 'APP_PORT=5181'
         echo 'APP_ENV=production'
