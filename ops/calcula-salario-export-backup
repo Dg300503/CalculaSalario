@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [[ -r /usr/local/lib/calcula-salario/common.sh ]]; then
+    # shellcheck source=/dev/null
+    source /usr/local/lib/calcula-salario/common.sh
+else
+    # shellcheck source=lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh"
+fi
+
+[[ $# -eq 0 ]] || die "uso: calcula-salario-export-backup"
+require_root
+require_commands flock sha256sum install getent sed
+ensure_layout
+acquire_lock
+
+export_group="nauter"
+export_dir="/var/lib/calcula-salario/exports"
+getent group "${export_group}" >/dev/null || die "grupo ausente: ${export_group}"
+
+shopt -s nullglob
+encrypted_backups=("${BACKUP_DIR}"/*.backup.age)
+[[ ${#encrypted_backups[@]} -gt 0 ]] || die "nenhum backup criptografado disponível"
+
+source_path="${encrypted_backups[0]}"
+for candidate_path in "${encrypted_backups[@]:1}"; do
+    if [[ "${candidate_path}" -nt "${source_path}" ]]; then
+        source_path="${candidate_path}"
+    fi
+done
+checksum_path="${source_path}.sha256"
+[[ -s "${source_path}" ]] || die "backup criptografado vazio"
+[[ -f "${checksum_path}" ]] || die "checksum ausente: ${checksum_path}"
+(
+    cd "${BACKUP_DIR}"
+    sha256sum --check "$(basename "${checksum_path}")" >/dev/null
+)
+
+install -d -m 0750 -o root -g "${export_group}" "${export_dir}"
+filename="$(basename "${source_path}")"
+temporary_path="${export_dir}/.${filename}.tmp"
+temporary_checksum="${temporary_path}.sha256"
+trap 'rm -f "${temporary_path}" "${temporary_checksum}"' EXIT
+
+install -m 0640 -o root -g "${export_group}" "${source_path}" "${temporary_path}"
+(
+    cd "${export_dir}"
+    sha256sum "$(basename "${temporary_path}")" \
+        | sed "s/ \.[^ ]*\.tmp$/  ${filename}/" >"${temporary_checksum}"
+)
+chown root:"${export_group}" "${temporary_checksum}"
+chmod 0640 "${temporary_checksum}"
+mv -f "${temporary_path}" "${export_dir}/${filename}"
+mv -f "${temporary_checksum}" "${export_dir}/${filename}.sha256"
+trap - EXIT
+
+log "Backup criptografado disponibilizado para custódia externa: ${filename}"
+printf '%s\n' "${export_dir}/${filename}"
