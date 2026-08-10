@@ -25,38 +25,50 @@ if id -nG "${RUNNER_USER}" | tr ' ' '\n' | grep -qx docker; then
 fi
 
 install -d -m 0750 -o "${RUNNER_USER}" -g "${RUNNER_USER}" "${RUNNER_HOME}"
-archive_path="$(mktemp /tmp/calcula-salario-runner.XXXXXX.tar.gz)"
+archive_path=""
 cleanup() {
-    rm -f "${archive_path}"
+    if [[ -n "${archive_path}" ]]; then
+        rm -f "${archive_path}"
+    fi
     unset registration_token
 }
 trap cleanup EXIT
 
-curl --fail --location --proto '=https' --tlsv1.2 --output "${archive_path}" "${RUNNER_URL}"
-printf '%s  %s\n' "${RUNNER_SHA256}" "${archive_path}" | sha256sum --check --status \
-    || { echo "Checksum do runner inválido." >&2; exit 1; }
-tar --extract --gzip --file "${archive_path}" --directory "${RUNNER_HOME}"
-chown -R "${RUNNER_USER}:${RUNNER_USER}" "${RUNNER_HOME}"
+if [[ ! -f "${RUNNER_HOME}/.runner" ]]; then
+    archive_path="$(mktemp /tmp/calcula-salario-runner.XXXXXX.tar.gz)"
+    curl --fail --location --proto '=https' --tlsv1.2 --output "${archive_path}" "${RUNNER_URL}"
+    printf '%s  %s\n' "${RUNNER_SHA256}" "${archive_path}" | sha256sum --check --status \
+        || { echo "Checksum do runner inválido." >&2; exit 1; }
+    tar --extract --gzip --file "${archive_path}" --directory "${RUNNER_HOME}"
+    chown -R "${RUNNER_USER}:${RUNNER_USER}" "${RUNNER_HOME}"
 
-if [[ -x "${RUNNER_HOME}/bin/installdependencies.sh" ]]; then
-    "${RUNNER_HOME}/bin/installdependencies.sh"
+    if [[ -x "${RUNNER_HOME}/bin/installdependencies.sh" ]]; then
+        "${RUNNER_HOME}/bin/installdependencies.sh"
+    fi
+
+    read -r -s -p "Cole o token temporário de registro do runner: " registration_token
+    printf '\n'
+    [[ -n "${registration_token}" ]] || { echo "Token vazio." >&2; exit 1; }
+    runuser -u "${RUNNER_USER}" -- "${RUNNER_HOME}/config.sh" \
+        --unattended \
+        --replace \
+        --url "${REPOSITORY_URL}" \
+        --token "${registration_token}" \
+        --name "srvinfra-calcula-salario" \
+        --labels "centrasa-prod" \
+        --work "_work"
+    unset registration_token
+else
+    echo "Registro existente do runner preservado."
 fi
 
-read -r -s -p "Cole o token temporário de registro do runner: " registration_token
-printf '\n'
-[[ -n "${registration_token}" ]] || { echo "Token vazio." >&2; exit 1; }
-runuser -u "${RUNNER_USER}" -- "${RUNNER_HOME}/config.sh" \
-    --unattended \
-    --replace \
-    --url "${REPOSITORY_URL}" \
-    --token "${registration_token}" \
-    --name "srvinfra-calcula-salario" \
-    --labels "centrasa-prod" \
-    --work "_work"
-unset registration_token
-
-"${RUNNER_HOME}/svc.sh" install "${RUNNER_USER}"
-"${RUNNER_HOME}/svc.sh" start
+(
+    cd "${RUNNER_HOME}"
+    if [[ ! -f .service ]]; then
+        ./svc.sh install "${RUNNER_USER}"
+    fi
+    ./svc.sh start
+)
 
 sudoers_file=/etc/sudoers.d/calcula-salario-runner
 printf '%s\n' "${RUNNER_USER} ALL=(root) NOPASSWD: /usr/local/sbin/calcula-salario-deploy *" >"${sudoers_file}"
