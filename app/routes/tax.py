@@ -21,7 +21,13 @@ from ..models import (
     IrrfTable,
 )
 from ..security import ensure_role, flash, validate_csrf
-from ..utils import bool_from_form, decimal_value, integer_value, optional_decimal, parse_date
+from ..utils import (
+    bool_from_form,
+    decimal_value,
+    integer_value,
+    optional_decimal,
+    parse_date,
+)
 from ..web import add_audit, render
 
 router = APIRouter(prefix="/tabelas", tags=["Tabelas fiscais"])
@@ -40,8 +46,26 @@ class TaxConfig:
 
 
 CONFIGS = {
-    "inss": TaxConfig("inss", "Tabelas do INSS", "tax_inss", InssTable, InssBracket, "inss_table", "inss_bracket", "inss_table_id"),
-    "irrf": TaxConfig("irrf", "Tabelas do IRRF", "tax_irrf", IrrfTable, IrrfBracket, "irrf_table", "irrf_bracket", "irrf_table_id"),
+    "inss": TaxConfig(
+        "inss",
+        "Tabelas do INSS",
+        "tax_inss",
+        InssTable,
+        InssBracket,
+        "inss_table",
+        "inss_bracket",
+        "inss_table_id",
+    ),
+    "irrf": TaxConfig(
+        "irrf",
+        "Tabelas do IRRF",
+        "tax_irrf",
+        IrrfTable,
+        IrrfBracket,
+        "irrf_table",
+        "irrf_bracket",
+        "irrf_table_id",
+    ),
     "reducao-irrf": TaxConfig(
         "reducao-irrf",
         "Tabelas de redução do IRRF",
@@ -84,14 +108,21 @@ def _apply_bracket(kind: str, obj, form) -> None:
         obj.max_value = decimal_value(form.get("max_value"))
         obj.rate = decimal_value(form.get("rate")) / Decimal("100")
         obj.max_contribution = decimal_value(form.get("max_contribution"))
-        if obj.min_value < 0 or obj.max_value <= obj.min_value or obj.rate < 0 or obj.max_contribution < 0:
+        if (
+            obj.min_value < 0
+            or obj.max_value <= obj.min_value
+            or obj.rate < 0
+            or obj.max_contribution < 0
+        ):
             raise ValueError("Revise os limites, a alíquota e o valor máximo da faixa.")
     elif kind == "irrf":
         obj.min_value = decimal_value(form.get("min_value"))
         obj.max_value = optional_decimal(form.get("max_value"))
         obj.rate = decimal_value(form.get("rate")) / Decimal("100")
         obj.deduction = decimal_value(form.get("deduction"))
-        if obj.min_value < 0 or (obj.max_value is not None and obj.max_value < obj.min_value):
+        if obj.min_value < 0 or (
+            obj.max_value is not None and obj.max_value < obj.min_value
+        ):
             raise ValueError("Os limites da faixa são inválidos.")
         if obj.rate < 0 or obj.deduction < 0:
             raise ValueError("Alíquota e parcela a deduzir não podem ser negativas.")
@@ -101,13 +132,19 @@ def _apply_bracket(kind: str, obj, form) -> None:
         obj.flat_cap = optional_decimal(form.get("flat_cap"))
         obj.formula_constant = optional_decimal(form.get("formula_constant"))
         factor_percent = optional_decimal(form.get("formula_factor"))
-        obj.formula_factor = factor_percent / Decimal("100") if factor_percent is not None else None
+        obj.formula_factor = (
+            factor_percent / Decimal("100") if factor_percent is not None else None
+        )
         if obj.min_income < 0 or obj.max_income < obj.min_income:
             raise ValueError("Os limites de rendimento são inválidos.")
         has_flat = obj.flat_cap is not None
-        has_formula = obj.formula_constant is not None and obj.formula_factor is not None
+        has_formula = (
+            obj.formula_constant is not None and obj.formula_factor is not None
+        )
         if not has_flat and not has_formula:
-            raise ValueError("Informe um limite fixo ou a constante e o fator da fórmula.")
+            raise ValueError(
+                "Informe um limite fixo ou a constante e o fator da fórmula."
+            )
         if obj.flat_cap is not None and obj.flat_cap < 0:
             raise ValueError("O limite fixo não pode ser negativo.")
 
@@ -115,8 +152,10 @@ def _apply_bracket(kind: str, obj, form) -> None:
 @router.get("/{kind}")
 def list_versions(kind: str, request: Request, db: Session = Depends(get_db)):
     config = _config(kind)
-    stmt = select(config.table_model).options(selectinload(config.table_model.brackets)).order_by(
-        config.table_model.valid_from.desc()
+    stmt = (
+        select(config.table_model)
+        .options(selectinload(config.table_model.brackets))
+        .order_by(config.table_model.valid_from.desc())
     )
     versions = db.scalars(stmt).all()
     return render(
@@ -149,16 +188,34 @@ async def create_version(kind: str, request: Request, db: Session = Depends(get_
         _apply_version(obj, form)
         db.add(obj)
         db.flush()
-        add_audit(db, request, "create", config.entity, obj.id, name=obj.name, valid_from=obj.valid_from)
+        add_audit(
+            db,
+            request,
+            "create",
+            config.entity,
+            obj.id,
+            name=obj.name,
+            valid_from=obj.valid_from,
+        )
         db.commit()
     except (ValueError, IntegrityError) as exc:
         db.rollback()
-        message = "Já existe uma tabela com essa data inicial." if isinstance(exc, IntegrityError) else str(exc)
+        message = (
+            "Já existe uma tabela com essa data inicial."
+            if isinstance(exc, IntegrityError)
+            else str(exc)
+        )
         flash(request, message, "error")
         return render(
             request,
             "tax/version_form.html",
-            {"section": config.section, "config": config, "version": obj, "mode": "create", "form_data": dict(form)},
+            {
+                "section": config.section,
+                "config": config,
+                "version": obj,
+                "mode": "create",
+                "form_data": dict(form),
+            },
             status_code=422,
         )
     flash(request, "Tabela cadastrada. Agora inclua as faixas.", "success")
@@ -166,14 +223,20 @@ async def create_version(kind: str, request: Request, db: Session = Depends(get_
 
 
 @router.get("/{kind}/{version_id}/editar")
-def edit_version_page(kind: str, version_id: int, request: Request, db: Session = Depends(get_db)):
+def edit_version_page(
+    kind: str, version_id: int, request: Request, db: Session = Depends(get_db)
+):
     ensure_role(request, "admin", "operator")
     config = _config(kind)
     obj = db.get(config.table_model, version_id)
     if not obj:
         raise HTTPException(404)
     if is_used_by_closed_payroll(db, config.payroll_field, obj.id):
-        flash(request, "Esta tabela foi usada por uma folha fechada. Crie uma nova versão com outra vigência.", "error")
+        flash(
+            request,
+            "Esta tabela foi usada por uma folha fechada. Crie uma nova versão com outra vigência.",
+            "error",
+        )
         return RedirectResponse(f"/tabelas/{kind}", status_code=303)
     return render(
         request,
@@ -183,7 +246,9 @@ def edit_version_page(kind: str, version_id: int, request: Request, db: Session 
 
 
 @router.post("/{kind}/{version_id}/editar")
-async def edit_version(kind: str, version_id: int, request: Request, db: Session = Depends(get_db)):
+async def edit_version(
+    kind: str, version_id: int, request: Request, db: Session = Depends(get_db)
+):
     ensure_role(request, "admin", "operator")
     config = _config(kind)
     obj = db.get(config.table_model, version_id)
@@ -194,16 +259,34 @@ async def edit_version(kind: str, version_id: int, request: Request, db: Session
     try:
         assert_not_used_by_closed_payroll(db, config.payroll_field, obj.id)
         _apply_version(obj, form)
-        add_audit(db, request, "update", config.entity, obj.id, name=obj.name, valid_from=obj.valid_from)
+        add_audit(
+            db,
+            request,
+            "update",
+            config.entity,
+            obj.id,
+            name=obj.name,
+            valid_from=obj.valid_from,
+        )
         db.commit()
     except (ValueError, IntegrityError) as exc:
         db.rollback()
-        message = "Já existe uma tabela com essa data inicial." if isinstance(exc, IntegrityError) else str(exc)
+        message = (
+            "Já existe uma tabela com essa data inicial."
+            if isinstance(exc, IntegrityError)
+            else str(exc)
+        )
         flash(request, message, "error")
         return render(
             request,
             "tax/version_form.html",
-            {"section": config.section, "config": config, "version": obj, "mode": "edit", "form_data": dict(form)},
+            {
+                "section": config.section,
+                "config": config,
+                "version": obj,
+                "mode": "edit",
+                "form_data": dict(form),
+            },
             status_code=422,
         )
     flash(request, "Tabela atualizada.", "success")
@@ -211,7 +294,9 @@ async def edit_version(kind: str, version_id: int, request: Request, db: Session
 
 
 @router.post("/{kind}/{version_id}/excluir")
-async def delete_version(kind: str, version_id: int, request: Request, db: Session = Depends(get_db)):
+async def delete_version(
+    kind: str, version_id: int, request: Request, db: Session = Depends(get_db)
+):
     ensure_role(request, "admin")
     config = _config(kind)
     form = await request.form()
@@ -227,31 +312,51 @@ async def delete_version(kind: str, version_id: int, request: Request, db: Sessi
         flash(request, "Tabela excluída.", "success")
     except (IntegrityError, ValueError) as exc:
         db.rollback()
-        message = str(exc) if isinstance(exc, ValueError) else "A tabela está vinculada a folhas calculadas e não pode ser excluída."
+        message = (
+            str(exc)
+            if isinstance(exc, ValueError)
+            else "A tabela está vinculada a folhas calculadas e não pode ser excluída."
+        )
         flash(request, message, "error")
     return RedirectResponse(f"/tabelas/{kind}", status_code=303)
 
 
 @router.get("/{kind}/{version_id}/faixas/nova")
-def new_bracket_page(kind: str, version_id: int, request: Request, db: Session = Depends(get_db)):
+def new_bracket_page(
+    kind: str, version_id: int, request: Request, db: Session = Depends(get_db)
+):
     ensure_role(request, "admin", "operator")
     config = _config(kind)
     version = db.get(config.table_model, version_id)
     if not version:
         raise HTTPException(404)
     if is_used_by_closed_payroll(db, config.payroll_field, version.id):
-        flash(request, "Esta tabela foi usada por uma folha fechada. Crie uma nova versão para alterar as faixas.", "error")
+        flash(
+            request,
+            "Esta tabela foi usada por uma folha fechada. Crie uma nova versão para alterar as faixas.",
+            "error",
+        )
         return RedirectResponse(f"/tabelas/{kind}", status_code=303)
-    bracket = config.bracket_model(table_id=version_id, position=len(version.brackets) + 1)
+    bracket = config.bracket_model(
+        table_id=version_id, position=len(version.brackets) + 1
+    )
     return render(
         request,
         "tax/bracket_form.html",
-        {"section": config.section, "config": config, "version": version, "bracket": bracket, "mode": "create"},
+        {
+            "section": config.section,
+            "config": config,
+            "version": version,
+            "bracket": bracket,
+            "mode": "create",
+        },
     )
 
 
 @router.post("/{kind}/{version_id}/faixas/nova")
-async def create_bracket(kind: str, version_id: int, request: Request, db: Session = Depends(get_db)):
+async def create_bracket(
+    kind: str, version_id: int, request: Request, db: Session = Depends(get_db)
+):
     ensure_role(request, "admin", "operator")
     config = _config(kind)
     version = db.get(config.table_model, version_id)
@@ -265,16 +370,35 @@ async def create_bracket(kind: str, version_id: int, request: Request, db: Sessi
         _apply_bracket(kind, bracket, form)
         db.add(bracket)
         db.flush()
-        add_audit(db, request, "create", config.bracket_entity, bracket.id, table_id=version_id, position=bracket.position)
+        add_audit(
+            db,
+            request,
+            "create",
+            config.bracket_entity,
+            bracket.id,
+            table_id=version_id,
+            position=bracket.position,
+        )
         db.commit()
     except (ValueError, IntegrityError) as exc:
         db.rollback()
-        message = "Já existe uma faixa nessa posição." if isinstance(exc, IntegrityError) else str(exc)
+        message = (
+            "Já existe uma faixa nessa posição."
+            if isinstance(exc, IntegrityError)
+            else str(exc)
+        )
         flash(request, message, "error")
         return render(
             request,
             "tax/bracket_form.html",
-            {"section": config.section, "config": config, "version": version, "bracket": bracket, "mode": "create", "form_data": dict(form)},
+            {
+                "section": config.section,
+                "config": config,
+                "version": version,
+                "bracket": bracket,
+                "mode": "create",
+                "form_data": dict(form),
+            },
             status_code=422,
         )
     flash(request, "Faixa cadastrada.", "success")
@@ -282,7 +406,9 @@ async def create_bracket(kind: str, version_id: int, request: Request, db: Sessi
 
 
 @router.get("/{kind}/faixas/{bracket_id}/editar")
-def edit_bracket_page(kind: str, bracket_id: int, request: Request, db: Session = Depends(get_db)):
+def edit_bracket_page(
+    kind: str, bracket_id: int, request: Request, db: Session = Depends(get_db)
+):
     ensure_role(request, "admin", "operator")
     config = _config(kind)
     bracket = db.get(config.bracket_model, bracket_id)
@@ -290,17 +416,29 @@ def edit_bracket_page(kind: str, bracket_id: int, request: Request, db: Session 
         raise HTTPException(404)
     version = db.get(config.table_model, bracket.table_id)
     if is_used_by_closed_payroll(db, config.payroll_field, version.id):
-        flash(request, "Esta tabela foi usada por uma folha fechada. Crie uma nova versão para alterar as faixas.", "error")
+        flash(
+            request,
+            "Esta tabela foi usada por uma folha fechada. Crie uma nova versão para alterar as faixas.",
+            "error",
+        )
         return RedirectResponse(f"/tabelas/{kind}", status_code=303)
     return render(
         request,
         "tax/bracket_form.html",
-        {"section": config.section, "config": config, "version": version, "bracket": bracket, "mode": "edit"},
+        {
+            "section": config.section,
+            "config": config,
+            "version": version,
+            "bracket": bracket,
+            "mode": "edit",
+        },
     )
 
 
 @router.post("/{kind}/faixas/{bracket_id}/editar")
-async def edit_bracket(kind: str, bracket_id: int, request: Request, db: Session = Depends(get_db)):
+async def edit_bracket(
+    kind: str, bracket_id: int, request: Request, db: Session = Depends(get_db)
+):
     ensure_role(request, "admin", "operator")
     config = _config(kind)
     bracket = db.get(config.bracket_model, bracket_id)
@@ -312,16 +450,35 @@ async def edit_bracket(kind: str, bracket_id: int, request: Request, db: Session
     try:
         assert_not_used_by_closed_payroll(db, config.payroll_field, version.id)
         _apply_bracket(kind, bracket, form)
-        add_audit(db, request, "update", config.bracket_entity, bracket.id, table_id=bracket.table_id, position=bracket.position)
+        add_audit(
+            db,
+            request,
+            "update",
+            config.bracket_entity,
+            bracket.id,
+            table_id=bracket.table_id,
+            position=bracket.position,
+        )
         db.commit()
     except (ValueError, IntegrityError) as exc:
         db.rollback()
-        message = "Já existe uma faixa nessa posição." if isinstance(exc, IntegrityError) else str(exc)
+        message = (
+            "Já existe uma faixa nessa posição."
+            if isinstance(exc, IntegrityError)
+            else str(exc)
+        )
         flash(request, message, "error")
         return render(
             request,
             "tax/bracket_form.html",
-            {"section": config.section, "config": config, "version": version, "bracket": bracket, "mode": "edit", "form_data": dict(form)},
+            {
+                "section": config.section,
+                "config": config,
+                "version": version,
+                "bracket": bracket,
+                "mode": "edit",
+                "form_data": dict(form),
+            },
             status_code=422,
         )
     flash(request, "Faixa atualizada.", "success")
@@ -329,7 +486,9 @@ async def edit_bracket(kind: str, bracket_id: int, request: Request, db: Session
 
 
 @router.post("/{kind}/faixas/{bracket_id}/excluir")
-async def delete_bracket(kind: str, bracket_id: int, request: Request, db: Session = Depends(get_db)):
+async def delete_bracket(
+    kind: str, bracket_id: int, request: Request, db: Session = Depends(get_db)
+):
     ensure_role(request, "admin")
     config = _config(kind)
     form = await request.form()
@@ -340,11 +499,22 @@ async def delete_bracket(kind: str, bracket_id: int, request: Request, db: Sessi
     try:
         assert_not_used_by_closed_payroll(db, config.payroll_field, bracket.table_id)
         db.delete(bracket)
-        add_audit(db, request, "delete", config.bracket_entity, bracket_id, table_id=bracket.table_id)
+        add_audit(
+            db,
+            request,
+            "delete",
+            config.bracket_entity,
+            bracket_id,
+            table_id=bracket.table_id,
+        )
         db.commit()
         flash(request, "Faixa excluída.", "success")
     except (IntegrityError, ValueError) as exc:
         db.rollback()
-        message = str(exc) if isinstance(exc, ValueError) else "A faixa está vinculada a uma tabela em uso."
+        message = (
+            str(exc)
+            if isinstance(exc, ValueError)
+            else "A faixa está vinculada a uma tabela em uso."
+        )
         flash(request, message, "error")
     return RedirectResponse(f"/tabelas/{kind}", status_code=303)

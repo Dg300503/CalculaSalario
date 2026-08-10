@@ -27,7 +27,9 @@ RATE = Numeric(10, 6)
 
 
 class TimestampMixin:
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
@@ -60,7 +62,9 @@ class Employee(TimestampMixin, Base):
     __tablename__ = "employees"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    registration_code: Mapped[str | None] = mapped_column(String(40), unique=True, nullable=True)
+    registration_code: Mapped[str | None] = mapped_column(
+        String(40), unique=True, nullable=True
+    )
     name: Mapped[str] = mapped_column(String(180), index=True)
     cpf: Mapped[str | None] = mapped_column(String(20), nullable=True)
     job_title: Mapped[str | None] = mapped_column(String(120), nullable=True)
@@ -121,17 +125,23 @@ class InssTable(TimestampMixin, Base):
     active: Mapped[bool] = mapped_column(Boolean, default=True)
 
     brackets: Mapped[list["InssBracket"]] = relationship(
-        back_populates="table", cascade="all, delete-orphan", order_by="InssBracket.position"
+        back_populates="table",
+        cascade="all, delete-orphan",
+        order_by="InssBracket.position",
     )
     payrolls: Mapped[list["Payroll"]] = relationship(back_populates="inss_table")
 
 
 class InssBracket(TimestampMixin, Base):
     __tablename__ = "inss_brackets"
-    __table_args__ = (UniqueConstraint("table_id", "position", name="uq_inss_position"),)
+    __table_args__ = (
+        UniqueConstraint("table_id", "position", name="uq_inss_position"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    table_id: Mapped[int] = mapped_column(ForeignKey("inss_tables.id", ondelete="CASCADE"), index=True)
+    table_id: Mapped[int] = mapped_column(
+        ForeignKey("inss_tables.id", ondelete="CASCADE"), index=True
+    )
     position: Mapped[int] = mapped_column(Integer)
     min_value: Mapped[Decimal] = mapped_column(MONEY, default=Decimal("0"))
     max_value: Mapped[Decimal] = mapped_column(MONEY)
@@ -153,17 +163,23 @@ class IrrfTable(TimestampMixin, Base):
     active: Mapped[bool] = mapped_column(Boolean, default=True)
 
     brackets: Mapped[list["IrrfBracket"]] = relationship(
-        back_populates="table", cascade="all, delete-orphan", order_by="IrrfBracket.position"
+        back_populates="table",
+        cascade="all, delete-orphan",
+        order_by="IrrfBracket.position",
     )
     payrolls: Mapped[list["Payroll"]] = relationship(back_populates="irrf_table")
 
 
 class IrrfBracket(TimestampMixin, Base):
     __tablename__ = "irrf_brackets"
-    __table_args__ = (UniqueConstraint("table_id", "position", name="uq_irrf_position"),)
+    __table_args__ = (
+        UniqueConstraint("table_id", "position", name="uq_irrf_position"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    table_id: Mapped[int] = mapped_column(ForeignKey("irrf_tables.id", ondelete="CASCADE"), index=True)
+    table_id: Mapped[int] = mapped_column(
+        ForeignKey("irrf_tables.id", ondelete="CASCADE"), index=True
+    )
     position: Mapped[int] = mapped_column(Integer)
     min_value: Mapped[Decimal] = mapped_column(MONEY, default=Decimal("0"))
     max_value: Mapped[Decimal | None] = mapped_column(MONEY, nullable=True)
@@ -189,12 +205,16 @@ class IrrfReductionTable(TimestampMixin, Base):
         cascade="all, delete-orphan",
         order_by="IrrfReductionBracket.position",
     )
-    payrolls: Mapped[list["Payroll"]] = relationship(back_populates="irrf_reduction_table")
+    payrolls: Mapped[list["Payroll"]] = relationship(
+        back_populates="irrf_reduction_table"
+    )
 
 
 class IrrfReductionBracket(TimestampMixin, Base):
     __tablename__ = "irrf_reduction_brackets"
-    __table_args__ = (UniqueConstraint("table_id", "position", name="uq_irrf_reduction_position"),)
+    __table_args__ = (
+        UniqueConstraint("table_id", "position", name="uq_irrf_reduction_position"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     table_id: Mapped[int] = mapped_column(
@@ -218,7 +238,9 @@ class TaxParameterSet(TimestampMixin, Base):
     valid_from: Mapped[date] = mapped_column(Date, unique=True, index=True)
     valid_to: Mapped[date | None] = mapped_column(Date, nullable=True)
     dependent_deduction: Mapped[Decimal] = mapped_column(MONEY, default=Decimal("0"))
-    simplified_discount_limit: Mapped[Decimal] = mapped_column(MONEY, default=Decimal("0"))
+    simplified_discount_limit: Mapped[Decimal] = mapped_column(
+        MONEY, default=Decimal("0")
+    )
     source_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
@@ -229,12 +251,16 @@ class TaxParameterSet(TimestampMixin, Base):
 class Payroll(TimestampMixin, Base):
     __tablename__ = "payrolls"
     __table_args__ = (
-        UniqueConstraint("employee_id", "competence", name="uq_payroll_employee_competence"),
+        UniqueConstraint(
+            "employee_id", "competence", name="uq_payroll_employee_competence"
+        ),
         CheckConstraint("status IN ('draft', 'closed')", name="ck_payroll_status"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    employee_id: Mapped[int] = mapped_column(ForeignKey("employees.id", ondelete="RESTRICT"), index=True)
+    employee_id: Mapped[int] = mapped_column(
+        ForeignKey("employees.id", ondelete="RESTRICT"), index=True
+    )
     competence: Mapped[date] = mapped_column(Date, index=True)
     payment_date: Mapped[date] = mapped_column(Date)
     status: Mapped[str] = mapped_column(String(20), default="draft", index=True)
@@ -246,21 +272,37 @@ class Payroll(TimestampMixin, Base):
     sunday_hours: Mapped[Decimal] = mapped_column(HOURS, default=Decimal("0"))
     sunday_minutes: Mapped[int] = mapped_column(Integer, default=0)
 
-    transport_discount_override: Mapped[Decimal | None] = mapped_column(MONEY, nullable=True)
-    food_basket_discount_override: Mapped[Decimal | None] = mapped_column(MONEY, nullable=True)
-    health_plan_discount_override: Mapped[Decimal | None] = mapped_column(MONEY, nullable=True)
+    transport_discount_override: Mapped[Decimal | None] = mapped_column(
+        MONEY, nullable=True
+    )
+    food_basket_discount_override: Mapped[Decimal | None] = mapped_column(
+        MONEY, nullable=True
+    )
+    health_plan_discount_override: Mapped[Decimal | None] = mapped_column(
+        MONEY, nullable=True
+    )
     other_discounts: Mapped[Decimal] = mapped_column(MONEY, default=Decimal("0"))
     advance: Mapped[Decimal] = mapped_column(MONEY, default=Decimal("0"))
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
-    employee_name_snapshot: Mapped[str | None] = mapped_column(String(180), nullable=True)
+    employee_name_snapshot: Mapped[str | None] = mapped_column(
+        String(180), nullable=True
+    )
     gross_salary_snapshot: Mapped[Decimal] = mapped_column(MONEY, default=Decimal("0"))
     monthly_hours_snapshot: Mapped[Decimal] = mapped_column(HOURS, default=Decimal("0"))
     dependents_snapshot: Mapped[int] = mapped_column(Integer, default=0)
-    legal_irrf_deductions_snapshot: Mapped[Decimal] = mapped_column(MONEY, default=Decimal("0"))
-    transport_discount_snapshot: Mapped[Decimal] = mapped_column(MONEY, default=Decimal("0"))
-    food_basket_discount_snapshot: Mapped[Decimal] = mapped_column(MONEY, default=Decimal("0"))
-    health_plan_discount_snapshot: Mapped[Decimal] = mapped_column(MONEY, default=Decimal("0"))
+    legal_irrf_deductions_snapshot: Mapped[Decimal] = mapped_column(
+        MONEY, default=Decimal("0")
+    )
+    transport_discount_snapshot: Mapped[Decimal] = mapped_column(
+        MONEY, default=Decimal("0")
+    )
+    food_basket_discount_snapshot: Mapped[Decimal] = mapped_column(
+        MONEY, default=Decimal("0")
+    )
+    health_plan_discount_snapshot: Mapped[Decimal] = mapped_column(
+        MONEY, default=Decimal("0")
+    )
 
     overtime_rule_id: Mapped[int | None] = mapped_column(
         ForeignKey("overtime_rules.id", ondelete="RESTRICT"), nullable=True
@@ -316,7 +358,9 @@ class Payroll(TimestampMixin, Base):
     net_before_advance: Mapped[Decimal] = mapped_column(MONEY, default=Decimal("0"))
     payment_amount: Mapped[Decimal] = mapped_column(MONEY, default=Decimal("0"))
 
-    calculated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    calculated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     calculation_version: Mapped[str] = mapped_column(String(30), default="1.0")
     calculation_details: Mapped[str | None] = mapped_column(Text, nullable=True)
 
@@ -325,19 +369,27 @@ class Payroll(TimestampMixin, Base):
     dsr_calendar: Mapped[DsrCalendar | None] = relationship(back_populates="payrolls")
     inss_table: Mapped[InssTable | None] = relationship(back_populates="payrolls")
     irrf_table: Mapped[IrrfTable | None] = relationship(back_populates="payrolls")
-    irrf_reduction_table: Mapped[IrrfReductionTable | None] = relationship(back_populates="payrolls")
-    tax_parameter_set: Mapped[TaxParameterSet | None] = relationship(back_populates="payrolls")
+    irrf_reduction_table: Mapped[IrrfReductionTable | None] = relationship(
+        back_populates="payrolls"
+    )
+    tax_parameter_set: Mapped[TaxParameterSet | None] = relationship(
+        back_populates="payrolls"
+    )
 
 
 class AuditLog(Base):
     __tablename__ = "audit_logs"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
     action: Mapped[str] = mapped_column(String(60), index=True)
     entity: Mapped[str] = mapped_column(String(80), index=True)
     entity_id: Mapped[str | None] = mapped_column(String(80), nullable=True)
     details: Mapped[str | None] = mapped_column(Text, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
+    )
 
     user: Mapped[User | None] = relationship(back_populates="audit_entries")

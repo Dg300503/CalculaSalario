@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [[ -r /usr/local/lib/calcula-salario/common.sh ]]; then
+    # shellcheck source=/dev/null
+    source /usr/local/lib/calcula-salario/common.sh
+else
+    # shellcheck source=lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh"
+fi
+
+[[ $# -eq 0 || ( $# -eq 1 && "$1" == "--lock-held" ) ]] || die "uso: calcula-salario-backup [--lock-held]"
+require_root
+require_commands docker flock curl sha256sum mktemp
+ensure_layout
+require_runtime_files
+acquire_lock
+
+is_service_running db || die "serviço db não está em execução"
+
+timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
+version="$(env_value CALCULA_SALARIO_IMAGE_TAG)"
+[[ -n "${version}" ]] || version="desconhecida"
+final_path="${BACKUP_DIR}/calcula_salario_${timestamp}_${version}.backup"
+temporary_path="$(mktemp "${BACKUP_DIR}/.backup.XXXXXX")"
+chmod 0600 "${temporary_path}"
+app_was_running=0
+
+restart_app() {
+    local exit_code=$?
+    rm -f "${temporary_path}"
+    if [[ "${app_was_running}" -eq 1 ]]; then
+        compose start app >/dev/null 2>&1 || true
+        wait_for_health || true
+    fi
+    exit "${exit_code}"
+}
+trap restart_app EXIT
+
+if is_service_running app; then
+    app_was_running=1
+    log "Parando app para backup controlado"
+    compose stop app >/dev/null
+fi
+
+log "Criando backup PostgreSQL"
+# A expansão ocorre no shell do container, não neste processo.
+# shellcheck disable=SC2016
+compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' >"${temporary_path}"
+[[ -s "${temporary_path}" ]] || die "backup vazio"
+compose exec -T db pg_restore --list <"${temporary_path}" >/dev/null
+mv "${temporary_path}" "${final_path}"
+(
+    cd "${BACKUP_DIR}"
+    sha256sum "$(basename "${final_path}")" >"$(basename "${final_path}").sha256"
+)
+
+recipient_file="${ENV_DIR}/backup-recipient.txt"
+if [[ -s "${recipient_file}" ]] && command -v age >/dev/null 2>&1; then
+    encrypted_path="${final_path}.age"
+    age --recipients-file "${recipient_file}" --output "${encrypted_path}.tmp" "${final_path}"
+    chmod 0600 "${encrypted_path}.tmp"
+    mv "${encrypted_path}.tmp" "${encrypted_path}"
+    (
+        cd "${BACKUP_DIR}"
+        sha256sum "$(basename "${encrypted_path}")" >"$(basename "${encrypted_path}").sha256"
+    )
+    log "Cópia criptografada preparada: ${encrypted_path}"
+fi
+
+if [[ "${app_was_running}" -eq 1 ]]; then
+    compose start app >/dev/null
+    app_was_running=0
+    wait_for_health || die "aplicação não ficou saudável após backup"
+fi
+trap - EXIT
+log "Backup validado: ${final_path}"
+printf '%s\n' "${final_path}"

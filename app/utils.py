@@ -92,7 +92,20 @@ def date_br(value: date | datetime | None) -> str:
 def month_br(value: date | None) -> str:
     if value is None:
         return "-"
-    names = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
+    names = [
+        "jan",
+        "fev",
+        "mar",
+        "abr",
+        "mai",
+        "jun",
+        "jul",
+        "ago",
+        "set",
+        "out",
+        "nov",
+        "dez",
+    ]
     return f"{names[value.month - 1]}/{str(value.year)[2:]}"
 
 

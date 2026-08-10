@@ -3,7 +3,12 @@ from decimal import Decimal
 
 import pytest
 
-from app.calculations import BusinessRuleError, calculate_from_models, calculate_inss, calculate_irrf_bracket
+from app.calculations import (
+    BusinessRuleError,
+    calculate_from_models,
+    calculate_inss,
+    calculate_irrf_bracket,
+)
 from app.models import (
     DsrCalendar,
     Employee,
@@ -46,29 +51,94 @@ def context():
         name="INSS 2026",
         valid_from=date(2026, 1, 1),
         brackets=[
-            InssBracket(position=1, min_value=0, max_value=Decimal("1621.00"), rate=Decimal("0.075"), max_contribution=Decimal("121.58")),
-            InssBracket(position=2, min_value=Decimal("1621.01"), max_value=Decimal("2902.84"), rate=Decimal("0.09"), max_contribution=Decimal("236.94")),
-            InssBracket(position=3, min_value=Decimal("2902.85"), max_value=Decimal("4354.27"), rate=Decimal("0.12"), max_contribution=Decimal("411.11")),
-            InssBracket(position=4, min_value=Decimal("4354.28"), max_value=Decimal("8475.55"), rate=Decimal("0.14"), max_contribution=Decimal("988.09")),
+            InssBracket(
+                position=1,
+                min_value=0,
+                max_value=Decimal("1621.00"),
+                rate=Decimal("0.075"),
+                max_contribution=Decimal("121.58"),
+            ),
+            InssBracket(
+                position=2,
+                min_value=Decimal("1621.01"),
+                max_value=Decimal("2902.84"),
+                rate=Decimal("0.09"),
+                max_contribution=Decimal("236.94"),
+            ),
+            InssBracket(
+                position=3,
+                min_value=Decimal("2902.85"),
+                max_value=Decimal("4354.27"),
+                rate=Decimal("0.12"),
+                max_contribution=Decimal("411.11"),
+            ),
+            InssBracket(
+                position=4,
+                min_value=Decimal("4354.28"),
+                max_value=Decimal("8475.55"),
+                rate=Decimal("0.14"),
+                max_contribution=Decimal("988.09"),
+            ),
         ],
     )
     irrf = IrrfTable(
         name="IRRF 2026",
         valid_from=date(2026, 1, 1),
         brackets=[
-            IrrfBracket(position=1, min_value=0, max_value=Decimal("2428.80"), rate=0, deduction=0),
-            IrrfBracket(position=2, min_value=Decimal("2428.81"), max_value=Decimal("2826.65"), rate=Decimal("0.075"), deduction=Decimal("182.16")),
-            IrrfBracket(position=3, min_value=Decimal("2826.66"), max_value=Decimal("3751.05"), rate=Decimal("0.15"), deduction=Decimal("394.16")),
-            IrrfBracket(position=4, min_value=Decimal("3751.06"), max_value=Decimal("4664.68"), rate=Decimal("0.225"), deduction=Decimal("675.49")),
-            IrrfBracket(position=5, min_value=Decimal("4664.69"), max_value=None, rate=Decimal("0.275"), deduction=Decimal("908.73")),
+            IrrfBracket(
+                position=1,
+                min_value=0,
+                max_value=Decimal("2428.80"),
+                rate=0,
+                deduction=0,
+            ),
+            IrrfBracket(
+                position=2,
+                min_value=Decimal("2428.81"),
+                max_value=Decimal("2826.65"),
+                rate=Decimal("0.075"),
+                deduction=Decimal("182.16"),
+            ),
+            IrrfBracket(
+                position=3,
+                min_value=Decimal("2826.66"),
+                max_value=Decimal("3751.05"),
+                rate=Decimal("0.15"),
+                deduction=Decimal("394.16"),
+            ),
+            IrrfBracket(
+                position=4,
+                min_value=Decimal("3751.06"),
+                max_value=Decimal("4664.68"),
+                rate=Decimal("0.225"),
+                deduction=Decimal("675.49"),
+            ),
+            IrrfBracket(
+                position=5,
+                min_value=Decimal("4664.69"),
+                max_value=None,
+                rate=Decimal("0.275"),
+                deduction=Decimal("908.73"),
+            ),
         ],
     )
     reduction = IrrfReductionTable(
         name="Redução 2026",
         valid_from=date(2026, 1, 1),
         brackets=[
-            IrrfReductionBracket(position=1, min_income=0, max_income=Decimal("5000"), flat_cap=Decimal("312.89")),
-            IrrfReductionBracket(position=2, min_income=Decimal("5000.01"), max_income=Decimal("7350"), formula_constant=Decimal("978.62"), formula_factor=Decimal("0.133145")),
+            IrrfReductionBracket(
+                position=1,
+                min_income=0,
+                max_income=Decimal("5000"),
+                flat_cap=Decimal("312.89"),
+            ),
+            IrrfReductionBracket(
+                position=2,
+                min_income=Decimal("5000.01"),
+                max_income=Decimal("7350"),
+                formula_constant=Decimal("978.62"),
+                formula_factor=Decimal("0.133145"),
+            ),
         ],
     )
     params = TaxParameterSet(
@@ -95,7 +165,9 @@ def test_daniel_matches_spreadsheet_model():
         other_discounts=0,
         advance=2000,
     )
-    result = calculate_from_models(payroll, employee, rule, dsr, inss, irrf, reduction, params)
+    result = calculate_from_models(
+        payroll, employee, rule, dsr, inss, irrf, reduction, params
+    )
     expected = {
         "he_60_value": "727.27",
         "he_65_value": "750.00",
@@ -137,7 +209,9 @@ def test_dsr_is_zero_when_workdays_are_zero():
         other_discounts=0,
         advance=0,
     )
-    result = calculate_from_models(payroll, employee, rule, dsr, inss, irrf, reduction, params)
+    result = calculate_from_models(
+        payroll, employee, rule, dsr, inss, irrf, reduction, params
+    )
     assert result["total_dsr"] == Decimal("0.00")
 
 
@@ -154,7 +228,9 @@ def test_common_hours_cross_into_second_tier():
         other_discounts=0,
         advance=0,
     )
-    result = calculate_from_models(payroll, employee, rule, dsr, inss, irrf, reduction, params)
+    result = calculate_from_models(
+        payroll, employee, rule, dsr, inss, irrf, reduction, params
+    )
     assert result["he_60_value"] == Decimal("727.27")
     assert result["he_65_value"] == Decimal("18.75")
     assert result["he_85_value"] == Decimal("0.00")
@@ -172,7 +248,9 @@ def test_irrf_reduction_zeros_tax_at_five_thousand():
         other_discounts=0,
         advance=0,
     )
-    result = calculate_from_models(payroll, employee, rule, dsr, inss, irrf, reduction, params)
+    result = calculate_from_models(
+        payroll, employee, rule, dsr, inss, irrf, reduction, params
+    )
     assert result["gross_with_he"] == Decimal("5000.00")
     assert result["irrf_gross"] == Decimal("312.89")
     assert result["irrf_reduction"] == Decimal("312.890000")
@@ -181,7 +259,9 @@ def test_irrf_reduction_zeros_tax_at_five_thousand():
 
 def test_irrf_rejects_an_incomplete_last_bracket():
     brackets = [
-        IrrfBracket(position=1, min_value=0, max_value=Decimal("2428.80"), rate=0, deduction=0),
+        IrrfBracket(
+            position=1, min_value=0, max_value=Decimal("2428.80"), rate=0, deduction=0
+        ),
     ]
     with pytest.raises(BusinessRuleError, match="última faixa"):
         calculate_irrf_bracket(Decimal("3000"), brackets)

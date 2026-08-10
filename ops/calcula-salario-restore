@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [[ -r /usr/local/lib/calcula-salario/common.sh ]]; then
+    # shellcheck source=/dev/null
+    source /usr/local/lib/calcula-salario/common.sh
+else
+    # shellcheck source=lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh"
+fi
+
+[[ $# -eq 2 && "$1" == "--confirm-restore" ]] || die "uso: calcula-salario-restore --confirm-restore ARQUIVO.backup"
+require_root
+require_commands docker flock curl sha256sum readlink
+ensure_layout
+require_runtime_files
+acquire_lock
+
+source_path="$(readlink -f "$2")"
+[[ "${source_path}" == "${BACKUP_DIR}/"*.backup ]] || die "o backup deve estar em ${BACKUP_DIR} e terminar em .backup"
+[[ -s "${source_path}" ]] || die "backup não encontrado ou vazio"
+if [[ -f "${source_path}.sha256" ]]; then
+    (
+        cd "${BACKUP_DIR}"
+        sha256sum --check "$(basename "${source_path}").sha256"
+    )
+fi
+
+log "Criando backup preventivo antes do restore"
+CALCULA_SALARIO_LOCK_HELD=1 /usr/local/sbin/calcula-salario-backup --lock-held >/dev/null
+
+app_was_running=0
+restart_app() {
+    local exit_code=$?
+    if [[ "${app_was_running}" -eq 1 ]]; then
+        compose start app >/dev/null 2>&1 || true
+        wait_for_health || true
+    fi
+    exit "${exit_code}"
+}
+trap restart_app EXIT
+
+if is_service_running app; then
+    app_was_running=1
+    compose stop app >/dev/null
+fi
+log "Restaurando PostgreSQL a partir de backup validado"
+# A expansão ocorre no shell do container, não neste processo.
+# shellcheck disable=SC2016
+compose exec -T db sh -c 'pg_restore --clean --if-exists --no-owner -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <"${source_path}"
+if [[ "${app_was_running}" -eq 1 ]]; then
+    compose start app >/dev/null
+    app_was_running=0
+fi
+wait_for_health || die "aplicação não ficou saudável após restore"
+trap - EXIT
+log "Restore concluído: ${source_path}"

@@ -17,7 +17,9 @@ def hash_password(password: str) -> str:
     if len(password) < 8:
         raise ValueError("A senha deve ter pelo menos 8 caracteres.")
     salt = secrets.token_bytes(16)
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, PASSWORD_ITERATIONS)
+    digest = hashlib.pbkdf2_hmac(
+        "sha256", password.encode("utf-8"), salt, PASSWORD_ITERATIONS
+    )
     return "$".join(
         [
             PASSWORD_ALGORITHM,
@@ -36,7 +38,9 @@ def verify_password(password: str, encoded: str) -> bool:
         iterations = int(iterations_text)
         salt = base64.urlsafe_b64decode(salt_text.encode("ascii"))
         expected = base64.urlsafe_b64decode(digest_text.encode("ascii"))
-        actual = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, iterations)
+        actual = hashlib.pbkdf2_hmac(
+            "sha256", password.encode("utf-8"), salt, iterations
+        )
         return hmac.compare_digest(actual, expected)
     except (ValueError, TypeError):
         return False
@@ -52,8 +56,15 @@ def get_csrf_token(request: Request) -> str:
 
 def validate_csrf(request: Request, submitted_token: str | None) -> None:
     expected = request.session.get("csrf_token")
-    if not expected or not submitted_token or not hmac.compare_digest(expected, submitted_token):
-        raise HTTPException(status_code=403, detail="Token de segurança inválido. Atualize a página e tente novamente.")
+    if (
+        not expected
+        or not submitted_token
+        or not hmac.compare_digest(expected, submitted_token)
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Token de segurança inválido. Atualize a página e tente novamente.",
+        )
 
 
 def flash(request: Request, message: str, category: str = "info") -> None:
@@ -71,7 +82,9 @@ def pop_flashes(request: Request) -> list[dict[str, str]]:
 def ensure_role(request: Request, *roles: str) -> None:
     user = getattr(request.state, "user", None)
     if not user or user.role not in roles:
-        raise HTTPException(status_code=403, detail="Você não possui permissão para esta operação.")
+        raise HTTPException(
+            status_code=403, detail="Você não possui permissão para esta operação."
+        )
 
 
 def audit_details(**values: Any) -> str:

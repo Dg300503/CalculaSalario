@@ -12,11 +12,11 @@ from .models import Payroll
 NAVY = "1F4E78"
 LIGHT_BLUE = "DDEBF7"
 WHITE = "FFFFFF"
-CURRENCY = 'R$ #,##0.00;[Red](R$ #,##0.00);-'
-HOURS = '0.000;[Red](0.000);-'
-PERCENT = '0.00%'
-DATE = 'dd/mm/yyyy'
-COMPETENCE = 'mmm/yy'
+CURRENCY = "R$ #,##0.00;[Red](R$ #,##0.00);-"
+HOURS = "0.000;[Red](0.000);-"
+PERCENT = "0.00%"
+DATE = "dd/mm/yyyy"
+COMPETENCE = "mmm/yy"
 
 
 def _style_header(cell) -> None:
@@ -28,7 +28,9 @@ def _style_header(cell) -> None:
 def _autosize(ws, minimum: int = 10, maximum: int = 28) -> None:
     for column in ws.columns:
         letter = get_column_letter(column[0].column)
-        width = max((len(str(cell.value or "")) for cell in column), default=minimum) + 2
+        width = (
+            max((len(str(cell.value or "")) for cell in column), default=minimum) + 2
+        )
         ws.column_dimensions[letter].width = min(max(width, minimum), maximum)
 
 
@@ -38,13 +40,42 @@ def payroll_workbook(payrolls: Iterable[Payroll]) -> bytes:
     ws = wb.active
     ws.title = "Folha de Pagamentos"
     headers = [
-        "Funcionário", "Competência", "Data pagamento", "HR Comum", "Minutos Comum", "HE COMUM",
-        "HR Sábado", "Minutos Sábado", "HE SÁBADO", "HR Domingo", "Minutos Domingo", "HE DOMINGO",
-        "Salário Bruto", "Salário Bruto c/ HE", "Desconto Transporte", "FAIXA IRRF",
-        "Parcela deduzida", "Desconto IRRF", "FAIXA INSS", "Desconto INSS", "Cesta Básica",
-        "Plano de Saúde", "Outros Descontos", "VALOR HE 60", "VALOR HE 65", "VALOR HE 85",
-        "VALOR HE COMUM", "VALOR HE SÁBADO", "VALOR HE DOMINGO", "TOTAL DSR", "TOTAL HE",
-        "Salário C/ Desconto INSS", "Salário Com Descontos", "Adiantamento", "Pagamento", "Status",
+        "Funcionário",
+        "Competência",
+        "Data pagamento",
+        "HR Comum",
+        "Minutos Comum",
+        "HE COMUM",
+        "HR Sábado",
+        "Minutos Sábado",
+        "HE SÁBADO",
+        "HR Domingo",
+        "Minutos Domingo",
+        "HE DOMINGO",
+        "Salário Bruto",
+        "Salário Bruto c/ HE",
+        "Desconto Transporte",
+        "FAIXA IRRF",
+        "Parcela deduzida",
+        "Desconto IRRF",
+        "FAIXA INSS",
+        "Desconto INSS",
+        "Cesta Básica",
+        "Plano de Saúde",
+        "Outros Descontos",
+        "VALOR HE 60",
+        "VALOR HE 65",
+        "VALOR HE 85",
+        "VALOR HE COMUM",
+        "VALOR HE SÁBADO",
+        "VALOR HE DOMINGO",
+        "TOTAL DSR",
+        "TOTAL HE",
+        "Salário C/ Desconto INSS",
+        "Salário Com Descontos",
+        "Adiantamento",
+        "Pagamento",
+        "Status",
     ]
     ws.append(headers)
     for cell in ws[1]:
@@ -56,7 +87,8 @@ def payroll_workbook(payrolls: Iterable[Payroll]) -> bytes:
     for item in rows:
         ws.append(
             [
-                item.employee_name_snapshot or (item.employee.name if item.employee else ""),
+                item.employee_name_snapshot
+                or (item.employee.name if item.employee else ""),
                 item.competence,
                 item.payment_date,
                 item.common_hours,
@@ -110,14 +142,22 @@ def payroll_workbook(payrolls: Iterable[Payroll]) -> bytes:
     _autosize(ws)
 
     dsr = wb.create_sheet("Resumo DSR")
-    dsr_headers = ["Funcionário", "Competência", "DSR Comum", "DSR Sábado", "DSR Domingo", "Total DSR"]
+    dsr_headers = [
+        "Funcionário",
+        "Competência",
+        "DSR Comum",
+        "DSR Sábado",
+        "DSR Domingo",
+        "Total DSR",
+    ]
     dsr.append(dsr_headers)
     for cell in dsr[1]:
         _style_header(cell)
     for item in rows:
         dsr.append(
             [
-                item.employee_name_snapshot or (item.employee.name if item.employee else ""),
+                item.employee_name_snapshot
+                or (item.employee.name if item.employee else ""),
                 item.competence,
                 item.dsr_common_value,
                 item.dsr_saturday_value,
@@ -135,9 +175,24 @@ def payroll_workbook(payrolls: Iterable[Payroll]) -> bytes:
     sources.append(["Fonte", "Endereço"])
     for cell in sources[1]:
         _style_header(cell)
-    sources.append(["INSS 2026", "https://www.gov.br/inss/pt-br/direitos-e-deveres/inscricao-e-contribuicao/tabela-de-contribuicao-mensal"])
-    sources.append(["IRRF 2026", "https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas/2026"])
-    sources.append(["Redução IRRF", "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/lei/l15270.htm"])
+    sources.append(
+        [
+            "INSS 2026",
+            "https://www.gov.br/inss/pt-br/direitos-e-deveres/inscricao-e-contribuicao/tabela-de-contribuicao-mensal",
+        ]
+    )
+    sources.append(
+        [
+            "IRRF 2026",
+            "https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas/2026",
+        ]
+    )
+    sources.append(
+        [
+            "Redução IRRF",
+            "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/lei/l15270.htm",
+        ]
+    )
     sources.column_dimensions["A"].width = 24
     sources.column_dimensions["B"].width = 100
 
@@ -156,11 +211,23 @@ def payroll_statement_workbook(item: Payroll) -> bytes:
     ws["A1"].font = Font(color=WHITE, bold=True, size=15)
     ws.row_dimensions[1].height = 28
 
-    employee_name = item.employee_name_snapshot or (item.employee.name if item.employee else "")
+    employee_name = item.employee_name_snapshot or (
+        item.employee.name if item.employee else ""
+    )
     info = [
         ("Funcionário", employee_name, "Competência", item.competence),
-        ("Data de pagamento", item.payment_date, "Status", "Fechada" if item.status == "closed" else "Rascunho"),
-        ("Salário-base", item.gross_salary_snapshot, "Jornada mensal", item.monthly_hours_snapshot),
+        (
+            "Data de pagamento",
+            item.payment_date,
+            "Status",
+            "Fechada" if item.status == "closed" else "Rascunho",
+        ),
+        (
+            "Salário-base",
+            item.gross_salary_snapshot,
+            "Jornada mensal",
+            item.monthly_hours_snapshot,
+        ),
     ]
     row = 3
     for left_label, left_value, right_label, right_value in info:
@@ -176,18 +243,33 @@ def payroll_statement_workbook(item: Payroll) -> bytes:
 
     row += 1
     sections = [
-        ("Horas extras e DSR", [
-            ("HE 60%", item.he_60_value), ("HE 65%", item.he_65_value), ("HE 85%", item.he_85_value),
-            ("HE sábado", item.saturday_he_value), ("HE domingo", item.sunday_he_value),
-            ("DSR comum", item.dsr_common_value), ("DSR sábado", item.dsr_saturday_value),
-            ("DSR domingo", item.dsr_sunday_value), ("Total HE + DSR", item.total_he),
-        ]),
-        ("Proventos e descontos", [
-            ("Salário bruto com HE", item.gross_with_he), ("INSS", item.inss_discount),
-            ("IRRF", item.irrf_discount), ("Transporte", item.transport_discount_snapshot),
-            ("Cesta básica", item.food_basket_discount_snapshot), ("Plano de saúde", item.health_plan_discount_snapshot),
-            ("Outros descontos", item.other_discounts), ("Adiantamento", item.advance),
-        ]),
+        (
+            "Horas extras e DSR",
+            [
+                ("HE 60%", item.he_60_value),
+                ("HE 65%", item.he_65_value),
+                ("HE 85%", item.he_85_value),
+                ("HE sábado", item.saturday_he_value),
+                ("HE domingo", item.sunday_he_value),
+                ("DSR comum", item.dsr_common_value),
+                ("DSR sábado", item.dsr_saturday_value),
+                ("DSR domingo", item.dsr_sunday_value),
+                ("Total HE + DSR", item.total_he),
+            ],
+        ),
+        (
+            "Proventos e descontos",
+            [
+                ("Salário bruto com HE", item.gross_with_he),
+                ("INSS", item.inss_discount),
+                ("IRRF", item.irrf_discount),
+                ("Transporte", item.transport_discount_snapshot),
+                ("Cesta básica", item.food_basket_discount_snapshot),
+                ("Plano de saúde", item.health_plan_discount_snapshot),
+                ("Outros descontos", item.other_discounts),
+                ("Adiantamento", item.advance),
+            ],
+        ),
     ]
     for title, values in sections:
         ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=4)

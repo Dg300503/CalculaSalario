@@ -22,7 +22,9 @@ def csrf_from(html: str) -> str:
     return match.group(1)
 
 
-def login(client: TestClient, username: str = "admin", password: str = "admin123") -> str:
+def login(
+    client: TestClient, username: str = "admin", password: str = "admin123"
+) -> str:
     page = client.get("/login")
     assert page.status_code == 200
     token = csrf_from(page.text)
@@ -72,13 +74,20 @@ def test_authenticated_pages_api_and_exports(clean_database):
         export = client.get("/relatorios/folha.xlsx")
         assert export.status_code == 200
         workbook = load_workbook(BytesIO(export.content), data_only=True)
-        assert workbook.sheetnames == ["Folha de Pagamentos", "Resumo DSR", "Referências"]
+        assert workbook.sheetnames == [
+            "Folha de Pagamentos",
+            "Resumo DSR",
+            "Referências",
+        ]
         assert workbook["Folha de Pagamentos"]["A2"].value == "Funcionário demonstração"
 
         statement = client.get(f"/relatorios/folha/{payroll_id}/espelho.xlsx")
         assert statement.status_code == 200
         statement_workbook = load_workbook(BytesIO(statement.content), data_only=True)
-        assert statement_workbook["Espelho da Folha"]["A1"].value == "Espelho da Folha de Pagamento"
+        assert (
+            statement_workbook["Espelho da Folha"]["A1"].value
+            == "Espelho da Folha de Pagamento"
+        )
 
 
 def test_employee_crud_creates_audit_entry(clean_database):
@@ -107,7 +116,9 @@ def test_employee_crud_creates_audit_entry(clean_database):
         assert response.status_code == 303
 
         with SessionLocal() as db:
-            employee = db.scalar(select(Employee).where(Employee.registration_code == "003"))
+            employee = db.scalar(
+                select(Employee).where(Employee.registration_code == "003")
+            )
             assert employee is not None
             assert str(employee.gross_salary) == "4200.00"
             audit = db.scalar(

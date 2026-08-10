@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 from datetime import date, datetime, timezone
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Iterable
 
 from sqlalchemy import or_, select
@@ -46,7 +46,9 @@ def precise_value(value: Any) -> Decimal:
     return decimal_value(value).quantize(SIX_DECIMALS, rounding=ROUND_HALF_UP)
 
 
-def _effective_record(session: Session, model, reference_date: date, *, load_brackets: bool = False):
+def _effective_record(
+    session: Session, model, reference_date: date, *, load_brackets: bool = False
+):
     stmt = select(model).where(
         model.active.is_(True),
         model.valid_from <= reference_date,
@@ -63,7 +65,9 @@ def _hours(hours: Any, minutes: int) -> Decimal:
 
 
 def validate_inss_brackets(brackets: Iterable[InssBracket]) -> list[InssBracket]:
-    ordered = sorted(list(brackets), key=lambda item: (item.position, decimal_value(item.max_value)))
+    ordered = sorted(
+        list(brackets), key=lambda item: (item.position, decimal_value(item.max_value))
+    )
     if not ordered:
         raise BusinessRuleError("A tabela do INSS não possui faixas cadastradas.")
 
@@ -81,7 +85,9 @@ def validate_inss_brackets(brackets: Iterable[InssBracket]) -> list[InssBracket]
                 f"a posição {bracket.position} deveria iniciar em {expected_minimum:.2f}."
             )
         if maximum <= previous_max or rate < ZERO or contribution_at_ceiling < ZERO:
-            raise BusinessRuleError(f"A faixa {bracket.position} do INSS possui valores inválidos.")
+            raise BusinessRuleError(
+                f"A faixa {bracket.position} do INSS possui valores inválidos."
+            )
         cumulative_raw += (maximum - previous_max) * rate
         expected_contribution = money(cumulative_raw)
         if money(contribution_at_ceiling) != expected_contribution:
@@ -94,14 +100,18 @@ def validate_inss_brackets(brackets: Iterable[InssBracket]) -> list[InssBracket]
 
 
 def validate_irrf_brackets(brackets: Iterable[IrrfBracket]) -> list[IrrfBracket]:
-    ordered = sorted(list(brackets), key=lambda item: (item.position, decimal_value(item.min_value)))
+    ordered = sorted(
+        list(brackets), key=lambda item: (item.position, decimal_value(item.min_value))
+    )
     if not ordered:
         raise BusinessRuleError("A tabela do IRRF não possui faixas cadastradas.")
 
     previous_max: Decimal | None = None
     for index, bracket in enumerate(ordered):
         minimum = decimal_value(bracket.min_value)
-        maximum = decimal_value(bracket.max_value) if bracket.max_value is not None else None
+        maximum = (
+            decimal_value(bracket.max_value) if bracket.max_value is not None else None
+        )
         rate = decimal_value(bracket.rate)
         deduction = decimal_value(bracket.deduction)
         expected_minimum = ZERO if index == 0 else decimal_value(previous_max) + CENT
@@ -111,14 +121,22 @@ def validate_irrf_brackets(brackets: Iterable[IrrfBracket]) -> list[IrrfBracket]
                 f"a posição {bracket.position} deveria iniciar em {expected_minimum:.2f}."
             )
         if rate < ZERO or deduction < ZERO:
-            raise BusinessRuleError(f"A faixa {bracket.position} do IRRF possui valores negativos.")
+            raise BusinessRuleError(
+                f"A faixa {bracket.position} do IRRF possui valores negativos."
+            )
         if maximum is None:
             if index != len(ordered) - 1:
-                raise BusinessRuleError("Somente a última faixa do IRRF pode ficar sem valor máximo.")
+                raise BusinessRuleError(
+                    "Somente a última faixa do IRRF pode ficar sem valor máximo."
+                )
         elif maximum < minimum:
-            raise BusinessRuleError(f"A faixa {bracket.position} do IRRF possui limites inválidos.")
+            raise BusinessRuleError(
+                f"A faixa {bracket.position} do IRRF possui limites inválidos."
+            )
         elif index == len(ordered) - 1:
-            raise BusinessRuleError("A última faixa do IRRF deve ficar sem valor máximo.")
+            raise BusinessRuleError(
+                "A última faixa do IRRF deve ficar sem valor máximo."
+            )
         previous_max = maximum
     return ordered
 
@@ -126,9 +144,13 @@ def validate_irrf_brackets(brackets: Iterable[IrrfBracket]) -> list[IrrfBracket]
 def validate_irrf_reduction_brackets(
     brackets: Iterable[IrrfReductionBracket],
 ) -> list[IrrfReductionBracket]:
-    ordered = sorted(list(brackets), key=lambda item: (item.position, decimal_value(item.min_income)))
+    ordered = sorted(
+        list(brackets), key=lambda item: (item.position, decimal_value(item.min_income))
+    )
     if not ordered:
-        raise BusinessRuleError("A tabela de redução do IRRF não possui faixas cadastradas.")
+        raise BusinessRuleError(
+            "A tabela de redução do IRRF não possui faixas cadastradas."
+        )
 
     previous_max: Decimal | None = None
     for index, bracket in enumerate(ordered):
@@ -164,7 +186,9 @@ def validate_irrf_reduction_brackets(
     return ordered
 
 
-def calculate_inss(base: Decimal, brackets: Iterable[InssBracket]) -> tuple[Decimal, Decimal]:
+def calculate_inss(
+    base: Decimal, brackets: Iterable[InssBracket]
+) -> tuple[Decimal, Decimal]:
     ordered = validate_inss_brackets(brackets)
     if base <= ZERO:
         return ZERO, ZERO
@@ -184,13 +208,17 @@ def calculate_inss(base: Decimal, brackets: Iterable[InssBracket]) -> tuple[Deci
     return money(last.max_contribution), decimal_value(last.rate)
 
 
-def calculate_irrf_bracket(base: Decimal, brackets: Iterable[IrrfBracket]) -> tuple[Decimal, Decimal, Decimal]:
+def calculate_irrf_bracket(
+    base: Decimal, brackets: Iterable[IrrfBracket]
+) -> tuple[Decimal, Decimal, Decimal]:
     ordered = validate_irrf_brackets(brackets)
 
     selected: IrrfBracket | None = None
     for bracket in ordered:
         minimum = decimal_value(bracket.min_value)
-        maximum = decimal_value(bracket.max_value) if bracket.max_value is not None else None
+        maximum = (
+            decimal_value(bracket.max_value) if bracket.max_value is not None else None
+        )
         if base >= minimum and (maximum is None or base <= maximum):
             selected = bracket
             break
@@ -238,9 +266,13 @@ def calculate_from_models(
     salary = decimal_value(employee.gross_salary)
     monthly_hours = decimal_value(employee.monthly_hours)
     if salary <= ZERO:
-        raise BusinessRuleError(f"O salário bruto de {employee.name} deve ser maior que zero.")
+        raise BusinessRuleError(
+            f"O salário bruto de {employee.name} deve ser maior que zero."
+        )
     if monthly_hours <= ZERO:
-        raise BusinessRuleError(f"A jornada mensal de {employee.name} deve ser maior que zero.")
+        raise BusinessRuleError(
+            f"A jornada mensal de {employee.name} deve ser maior que zero."
+        )
     for label, value in [
         ("Horas comuns", payroll.common_hours),
         ("Horas de sábado", payroll.saturday_hours),
@@ -267,21 +299,39 @@ def calculate_from_models(
     limit_60 = decimal_value(overtime_rule.common_tier1_limit)
     limit_65 = decimal_value(overtime_rule.common_tier2_limit)
     if limit_60 < ZERO or limit_65 < ZERO:
-        raise BusinessRuleError("Os limites das faixas de horas extras não podem ser negativos.")
+        raise BusinessRuleError(
+            "Os limites das faixas de horas extras não podem ser negativos."
+        )
 
     hours_60 = min(common_hours_raw, limit_60)
     hours_65 = min(max(common_hours_raw - limit_60, ZERO), limit_65)
     hours_85 = max(common_hours_raw - limit_60 - limit_65, ZERO)
 
-    he_60 = money(hours_60 * hourly_rate_raw * (ONE + decimal_value(overtime_rule.common_tier1_rate)))
-    he_65 = money(hours_65 * hourly_rate_raw * (ONE + decimal_value(overtime_rule.common_tier2_rate)))
-    he_85 = money(hours_85 * hourly_rate_raw * (ONE + decimal_value(overtime_rule.common_tier3_rate)))
+    he_60 = money(
+        hours_60
+        * hourly_rate_raw
+        * (ONE + decimal_value(overtime_rule.common_tier1_rate))
+    )
+    he_65 = money(
+        hours_65
+        * hourly_rate_raw
+        * (ONE + decimal_value(overtime_rule.common_tier2_rate))
+    )
+    he_85 = money(
+        hours_85
+        * hourly_rate_raw
+        * (ONE + decimal_value(overtime_rule.common_tier3_rate))
+    )
     common_he = money(he_60 + he_65 + he_85)
     saturday_he = money(
-        saturday_hours_raw * hourly_rate_raw * (ONE + decimal_value(overtime_rule.saturday_rate))
+        saturday_hours_raw
+        * hourly_rate_raw
+        * (ONE + decimal_value(overtime_rule.saturday_rate))
     )
     sunday_he = money(
-        sunday_hours_raw * hourly_rate_raw * (ONE + decimal_value(overtime_rule.sunday_rate))
+        sunday_hours_raw
+        * hourly_rate_raw
+        * (ONE + decimal_value(overtime_rule.sunday_rate))
     )
 
     if dsr_calendar.workdays > 0:
@@ -308,7 +358,9 @@ def calculate_from_models(
     simplified = decimal_value(tax_parameters.simplified_discount_limit)
     deduction_used = money(max(legal_deductions_total, simplified))
     irrf_base = money(max(ZERO, gross_with_he - deduction_used))
-    irrf_gross, irrf_rate, irrf_deduction = calculate_irrf_bracket(irrf_base, irrf_table.brackets)
+    irrf_gross, irrf_rate, irrf_deduction = calculate_irrf_bracket(
+        irrf_base, irrf_table.brackets
+    )
     irrf_reduction = (
         calculate_irrf_reduction(gross_with_he, irrf_gross, reduction_table.brackets)
         if reduction_table
@@ -340,7 +392,9 @@ def calculate_from_models(
         "Outros descontos": other_discounts,
         "Adiantamento": advance,
     }
-    invalid_deduction = next((label for label, value in deduction_values.items() if value < ZERO), None)
+    invalid_deduction = next(
+        (label for label, value in deduction_values.items() if value < ZERO), None
+    )
     if invalid_deduction:
         raise BusinessRuleError(f"{invalid_deduction} não pode ser negativo.")
 
@@ -397,7 +451,9 @@ def calculate_from_models(
     }
 
 
-def apply_calculation(session: Session, payroll: Payroll, *, allow_closed: bool = False) -> Payroll:
+def apply_calculation(
+    session: Session, payroll: Payroll, *, allow_closed: bool = False
+) -> Payroll:
     if payroll.status == "closed" and not allow_closed:
         raise BusinessRuleError("A folha está fechada. Reabra-a antes de recalcular.")
 
@@ -410,8 +466,12 @@ def apply_calculation(session: Session, payroll: Payroll, *, allow_closed: bool 
     dsr_calendar = session.scalars(
         select(DsrCalendar).where(DsrCalendar.competence == payroll.competence)
     ).first()
-    inss_table = _effective_record(session, InssTable, payroll.competence, load_brackets=True)
-    irrf_table = _effective_record(session, IrrfTable, payroll.payment_date, load_brackets=True)
+    inss_table = _effective_record(
+        session, InssTable, payroll.competence, load_brackets=True
+    )
+    irrf_table = _effective_record(
+        session, IrrfTable, payroll.payment_date, load_brackets=True
+    )
     reduction_table = _effective_record(
         session, IrrfReductionTable, payroll.payment_date, load_brackets=True
     )

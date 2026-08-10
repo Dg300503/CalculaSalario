@@ -26,7 +26,13 @@ templates.env.filters.update(
 )
 
 
-def render(request: Request, name: str, context: dict[str, Any] | None = None, *, status_code: int = 200):
+def render(
+    request: Request,
+    name: str,
+    context: dict[str, Any] | None = None,
+    *,
+    status_code: int = 200,
+):
     base_context = {
         "request": request,
         "current_user": getattr(request.state, "user", None),

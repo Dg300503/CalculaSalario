@@ -19,28 +19,45 @@ router = APIRouter()
 def dashboard(request: Request, db: Session = Depends(get_db)):
     latest_competence = db.scalar(select(func.max(Payroll.competence)))
     reference_competence = latest_competence or month_start(date.today())
-    employee_count = db.scalar(select(func.count()).select_from(Employee).where(Employee.active.is_(True))) or 0
-    payroll_count = db.scalar(
-        select(func.count()).select_from(Payroll).where(Payroll.competence == reference_competence)
-    ) or 0
+    employee_count = (
+        db.scalar(
+            select(func.count()).select_from(Employee).where(Employee.active.is_(True))
+        )
+        or 0
+    )
+    payroll_count = (
+        db.scalar(
+            select(func.count())
+            .select_from(Payroll)
+            .where(Payroll.competence == reference_competence)
+        )
+        or 0
+    )
     payment_total = db.scalar(
         select(func.coalesce(func.sum(Payroll.payment_amount), 0)).where(
             Payroll.competence == reference_competence
         )
     ) or Decimal("0")
-    closed_count = db.scalar(
-        select(func.count()).select_from(Payroll).where(
-            Payroll.competence == reference_competence,
-            Payroll.status == "closed",
+    closed_count = (
+        db.scalar(
+            select(func.count())
+            .select_from(Payroll)
+            .where(
+                Payroll.competence == reference_competence,
+                Payroll.status == "closed",
+            )
         )
-    ) or 0
+        or 0
+    )
     latest_payrolls = db.scalars(
         select(Payroll)
         .options(joinedload(Payroll.employee))
         .order_by(desc(Payroll.updated_at), desc(Payroll.id))
         .limit(8)
     ).all()
-    dsr = db.scalars(select(DsrCalendar).where(DsrCalendar.competence == reference_competence)).first()
+    dsr = db.scalars(
+        select(DsrCalendar).where(DsrCalendar.competence == reference_competence)
+    ).first()
     return render(
         request,
         "dashboard.html",

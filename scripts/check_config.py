@@ -50,7 +50,9 @@ def validate_environment(environment: Mapping[str, str]) -> tuple[list[str], lis
         if len(secret_key) < 32:
             errors.append("SECRET_KEY deve ter pelo menos 32 caracteres em produção.")
         if len(admin_password) < 12:
-            errors.append("ADMIN_PASSWORD deve ter pelo menos 12 caracteres em produção.")
+            errors.append(
+                "ADMIN_PASSWORD deve ter pelo menos 12 caracteres em produção."
+            )
         if environment.get("DB_HOST", "").strip() and len(db_password) < 12:
             errors.append("DB_PASSWORD deve ter pelo menos 12 caracteres em produção.")
         if not _is_true(environment.get("HTTPS_ONLY")):

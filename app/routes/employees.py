@@ -45,7 +45,9 @@ def _apply_form(employee: Employee, form) -> None:
         "Cesta básica": employee.food_basket_discount,
         "Plano de saúde": employee.health_plan_discount,
     }
-    invalid_discount = next((label for label, value in discount_values.items() if value < 0), None)
+    invalid_discount = next(
+        (label for label, value in discount_values.items() if value < 0), None
+    )
     if invalid_discount:
         raise ValueError(f"{invalid_discount} não pode ser negativo.")
     employee.active = bool_from_form(form.get("active"))
@@ -53,7 +55,9 @@ def _apply_form(employee: Employee, form) -> None:
 
 
 @router.get("")
-def list_employees(request: Request, q: str = "", status: str = "active", db: Session = Depends(get_db)):
+def list_employees(
+    request: Request, q: str = "", status: str = "active", db: Session = Depends(get_db)
+):
     stmt = select(Employee)
     if q:
         pattern = f"%{q.strip()}%"
@@ -83,7 +87,11 @@ def new_employee_page(request: Request):
     return render(
         request,
         "employees/form.html",
-        {"section": "employees", "employee": Employee(active=True, monthly_hours=220), "mode": "create"},
+        {
+            "section": "employees",
+            "employee": Employee(active=True, monthly_hours=220),
+            "mode": "create",
+        },
     )
 
 
@@ -106,7 +114,12 @@ async def create_employee(request: Request, db: Session = Depends(get_db)):
         return render(
             request,
             "employees/form.html",
-            {"section": "employees", "employee": employee, "mode": "create", "form_data": dict(form)},
+            {
+                "section": "employees",
+                "employee": employee,
+                "mode": "create",
+                "form_data": dict(form),
+            },
             status_code=422,
         )
     flash(request, "Funcionário cadastrado.", "success")
@@ -114,7 +127,9 @@ async def create_employee(request: Request, db: Session = Depends(get_db)):
 
 
 @router.get("/{employee_id}/editar")
-def edit_employee_page(employee_id: int, request: Request, db: Session = Depends(get_db)):
+def edit_employee_page(
+    employee_id: int, request: Request, db: Session = Depends(get_db)
+):
     ensure_role(request, "admin", "operator")
     employee = db.get(Employee, employee_id)
     if not employee:
@@ -127,7 +142,9 @@ def edit_employee_page(employee_id: int, request: Request, db: Session = Depends
 
 
 @router.post("/{employee_id}/editar")
-async def edit_employee(employee_id: int, request: Request, db: Session = Depends(get_db)):
+async def edit_employee(
+    employee_id: int, request: Request, db: Session = Depends(get_db)
+):
     ensure_role(request, "admin", "operator")
     employee = db.get(Employee, employee_id)
     if not employee:
@@ -145,7 +162,12 @@ async def edit_employee(employee_id: int, request: Request, db: Session = Depend
         return render(
             request,
             "employees/form.html",
-            {"section": "employees", "employee": employee, "mode": "edit", "form_data": dict(form)},
+            {
+                "section": "employees",
+                "employee": employee,
+                "mode": "edit",
+                "form_data": dict(form),
+            },
             status_code=422,
         )
     flash(request, "Funcionário atualizado.", "success")
@@ -153,7 +175,9 @@ async def edit_employee(employee_id: int, request: Request, db: Session = Depend
 
 
 @router.post("/{employee_id}/excluir")
-async def delete_employee(employee_id: int, request: Request, db: Session = Depends(get_db)):
+async def delete_employee(
+    employee_id: int, request: Request, db: Session = Depends(get_db)
+):
     ensure_role(request, "admin")
     form = await request.form()
     validate_csrf(request, form.get("csrf_token"))
@@ -168,5 +192,9 @@ async def delete_employee(employee_id: int, request: Request, db: Session = Depe
         flash(request, "Funcionário excluído.", "success")
     except IntegrityError:
         db.rollback()
-        flash(request, "O funcionário possui folhas vinculadas. Inative o cadastro em vez de excluí-lo.", "error")
+        flash(
+            request,
+            "O funcionário possui folhas vinculadas. Inative o cadastro em vez de excluí-lo.",
+            "error",
+        )
     return RedirectResponse("/funcionarios", status_code=303)

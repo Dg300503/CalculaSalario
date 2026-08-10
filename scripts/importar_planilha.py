@@ -103,7 +103,10 @@ def import_dsr(session, worksheet) -> tuple[int, int]:
 
 
 def import_overtime_rule(session, worksheet, reference_year: int) -> str:
-    values = {str(worksheet.cell(row, 16).value or "").strip(): worksheet.cell(row, 17).value for row in range(4, 20)}
+    values = {
+        str(worksheet.cell(row, 16).value or "").strip(): worksheet.cell(row, 17).value
+        for row in range(4, 20)
+    }
     required = [
         "Limite HE 60",
         "Limite HE 65",
@@ -117,7 +120,9 @@ def import_overtime_rule(session, worksheet, reference_year: int) -> str:
         return "não encontrada"
 
     valid_from = date(reference_year, 1, 1)
-    rule = session.scalars(select(OvertimeRule).where(OvertimeRule.valid_from == valid_from)).first()
+    rule = session.scalars(
+        select(OvertimeRule).where(OvertimeRule.valid_from == valid_from)
+    ).first()
     action = "atualizada" if rule else "criada"
     if rule is None:
         rule = OvertimeRule(valid_from=valid_from)
@@ -136,7 +141,9 @@ def import_overtime_rule(session, worksheet, reference_year: int) -> str:
     return action
 
 
-def import_payrolls(session, worksheet, *, replace_drafts: bool) -> tuple[int, int, list[str]]:
+def import_payrolls(
+    session, worksheet, *, replace_drafts: bool
+) -> tuple[int, int, list[str]]:
     created = updated = 0
     errors: list[str] = []
     for row in range(5, worksheet.max_row + 1):
@@ -171,7 +178,9 @@ def import_payrolls(session, worksheet, *, replace_drafts: bool) -> tuple[int, i
             is_new = item is None
             with session.begin_nested():
                 if is_new:
-                    item = Payroll(employee_id=employee.id, competence=competence, status="draft")
+                    item = Payroll(
+                        employee_id=employee.id, competence=competence, status="draft"
+                    )
                     session.add(item)
                 item.payment_date = payment_date
                 item.common_hours = decimal_value(worksheet.cell(row, 4).value)
@@ -196,19 +205,38 @@ def import_payrolls(session, worksheet, *, replace_drafts: bool) -> tuple[int, i
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Importa cadastros e lançamentos da planilha original.")
+    parser = argparse.ArgumentParser(
+        description="Importa cadastros e lançamentos da planilha original."
+    )
     parser.add_argument("arquivo", type=Path, help="Caminho do arquivo .xlsx")
-    parser.add_argument("--substituir-rascunhos", action="store_true", help="Atualiza folhas existentes que ainda estejam em rascunho")
-    parser.add_argument("--somente-cadastros", action="store_true", help="Não importa lançamentos da folha")
-    parser.add_argument("--simular", action="store_true", help="Executa todas as validações e desfaz a transação ao final")
+    parser.add_argument(
+        "--substituir-rascunhos",
+        action="store_true",
+        help="Atualiza folhas existentes que ainda estejam em rascunho",
+    )
+    parser.add_argument(
+        "--somente-cadastros",
+        action="store_true",
+        help="Não importa lançamentos da folha",
+    )
+    parser.add_argument(
+        "--simular",
+        action="store_true",
+        help="Executa todas as validações e desfaz a transação ao final",
+    )
     args = parser.parse_args()
 
     if not args.arquivo.exists():
         parser.error(f"Arquivo não encontrado: {args.arquivo}")
 
     workbook = load_workbook(args.arquivo, data_only=False)
-    if "Tabelas" not in workbook.sheetnames or "Folha de Pagamentos" not in workbook.sheetnames:
-        parser.error("A planilha deve conter as abas 'Tabelas' e 'Folha de Pagamentos'.")
+    if (
+        "Tabelas" not in workbook.sheetnames
+        or "Folha de Pagamentos" not in workbook.sheetnames
+    ):
+        parser.error(
+            "A planilha deve conter as abas 'Tabelas' e 'Folha de Pagamentos'."
+        )
 
     init_db()
     with SessionLocal() as session:
@@ -243,7 +271,9 @@ def main() -> int:
         else:
             session.commit()
 
-    print(f"Funcionários: {employee_counts[0]} criado(s), {employee_counts[1]} atualizado(s)")
+    print(
+        f"Funcionários: {employee_counts[0]} criado(s), {employee_counts[1]} atualizado(s)"
+    )
     print(f"Calendários DSR: {dsr_counts[0]} criado(s), {dsr_counts[1]} atualizado(s)")
     print(f"Regra de horas extras: {overtime_action}")
     print(f"Folhas: {payroll_counts[0]} criada(s), {payroll_counts[1]} atualizada(s)")
@@ -251,7 +281,11 @@ def main() -> int:
         print("Ocorrências:")
         for message in payroll_counts[2]:
             print(f"  - {message}")
-    print("Simulação concluída; nenhuma alteração foi gravada." if args.simular else "Importação concluída.")
+    print(
+        "Simulação concluída; nenhuma alteração foi gravada."
+        if args.simular
+        else "Importação concluída."
+    )
     return 0
 
 
