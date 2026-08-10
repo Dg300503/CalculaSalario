@@ -1,0 +1,2 @@
+# Mantido por compatibilidade. O driver PostgreSQL agora faz parte da instalação padrão.
+-r requirements.txt

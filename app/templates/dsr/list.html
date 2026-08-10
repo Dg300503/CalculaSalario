@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Calendário DSR | Folha de Pagamentos{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><span class="eyebrow">Descanso semanal remunerado</span><h1>Calendário DSR</h1><p>Informe os dias úteis e domingos/feriados de cada competência.</p></div>
+  {% if current_user.role in ['admin', 'operator'] %}<a class="button button-primary" href="/calendario-dsr/novo">Nova competência</a>{% endif %}
+</div>
+<div class="notice notice-info"><div><strong>Fórmula aplicada por tipo de hora extra</strong><span>Valor da HE ÷ dias úteis × domingos e feriados. Feriados estaduais e municipais devem ser ajustados manualmente.</span></div></div>
+<section class="card">
+  <div class="table-wrap"><table>
+    <thead><tr><th>Competência</th><th class="text-right">Dias úteis</th><th class="text-right">Domingos e feriados</th><th>Observação</th><th></th></tr></thead>
+    <tbody>
+    {% for calendar in calendars %}<tr>
+      <td class="strong">{{ calendar.competence|month_br }}</td><td class="text-right">{{ calendar.workdays }}</td><td class="text-right">{{ calendar.sundays_holidays }}</td><td>{{ calendar.observation or '-' }}</td>
+      <td class="text-right"><div class="actions">
+        {% if current_user.role in ['admin', 'operator'] %}<a class="button button-secondary button-small" href="/calendario-dsr/{{ calendar.id }}/editar">Editar</a>{% endif %}
+        {% if current_user.role == 'admin' %}<form class="inline-form" method="post" action="/calendario-dsr/{{ calendar.id }}/excluir" data-confirm="Excluir o calendário de {{ calendar.competence|month_br }}?"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button button-danger button-small">Excluir</button></form>{% endif %}
+      </div></td>
+    </tr>{% else %}<tr><td colspan="5" class="empty-cell">Nenhuma competência cadastrada.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Nova folha' if mode == 'create' else 'Editar folha' }} | Folha de Pagamentos{% endblock %}
+{% block content %}
+{% set fd = form_data if form_data is defined else {} %}
+{% set selected_employee = fd.get('employee_id', payroll.employee_id or '') %}
+<div class="page-heading"><div><span class="eyebrow">Folha de pagamento</span><h1>{{ 'Nova folha' if mode == 'create' else 'Editar folha' }}</h1><p>Ao salvar, todos os valores são recalculados com as tabelas vigentes.</p></div></div>
+<form method="post" class="card form-card" action="{{ '/folhas/nova' if mode == 'create' else '/folhas/' ~ payroll.id ~ '/editar' }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<section class="form-section"><div class="form-section-heading"><h2>Identificação</h2><p>A competência seleciona INSS, regra de HE e calendário DSR; a data de pagamento seleciona IRRF.</p></div><div class="form-grid">
+  <label class="field col-6"><span>Funcionário *</span><select name="employee_id" required><option value="">Selecione</option>{% for employee in employees %}<option value="{{ employee.id }}" {{ 'selected' if selected_employee|string == employee.id|string }}>{{ employee.name }} — {{ employee.gross_salary|brl }}</option>{% endfor %}</select></label>
+  <label class="field col-3"><span>Competência *</span><input type="month" name="competence" value="{{ fd.get('competence', payroll.competence|iso_month) }}" required></label>
+  <label class="field col-3"><span>Data de pagamento *</span><input type="date" name="payment_date" value="{{ fd.get('payment_date', payroll.payment_date|iso_date) }}" required></label>
+</div></section>
+<section class="form-section"><div class="form-section-heading"><h2>Horas extras</h2><p>As horas comuns são distribuídas automaticamente nas faixas de 60%, 65% e 85%.</p></div><div class="form-grid">
+  <label class="field col-4"><span>Horas comuns</span><input type="number" min="0" step="0.001" name="common_hours" value="{{ fd.get('common_hours', payroll.common_hours or 0) }}"></label>
+  <label class="field col-2"><span>Minutos comuns</span><input type="number" min="0" max="59" step="1" name="common_minutes" value="{{ fd.get('common_minutes', payroll.common_minutes or 0) }}"></label>
+  <label class="field col-4"><span>Horas de sábado</span><input type="number" min="0" step="0.001" name="saturday_hours" value="{{ fd.get('saturday_hours', payroll.saturday_hours or 0) }}"></label>
+  <label class="field col-2"><span>Minutos de sábado</span><input type="number" min="0" max="59" step="1" name="saturday_minutes" value="{{ fd.get('saturday_minutes', payroll.saturday_minutes or 0) }}"></label>
+  <label class="field col-4"><span>Horas de domingo</span><input type="number" min="0" step="0.001" name="sunday_hours" value="{{ fd.get('sunday_hours', payroll.sunday_hours or 0) }}"></label>
+  <label class="field col-2"><span>Minutos de domingo</span><input type="number" min="0" max="59" step="1" name="sunday_minutes" value="{{ fd.get('sunday_minutes', payroll.sunday_minutes or 0) }}"></label>
+</div></section>
+<section class="form-section"><div class="form-section-heading"><h2>Descontos e adiantamento</h2><p>Deixe as substituições em branco para usar os valores padrão do cadastro do funcionário.</p></div><div class="form-grid">
+  <label class="field col-4"><span>Substituir transporte</span><input type="number" min="0" step="0.01" name="transport_discount_override" value="{{ fd.get('transport_discount_override', payroll.transport_discount_override if payroll.transport_discount_override is not none else '') }}"></label>
+  <label class="field col-4"><span>Substituir cesta básica</span><input type="number" min="0" step="0.01" name="food_basket_discount_override" value="{{ fd.get('food_basket_discount_override', payroll.food_basket_discount_override if payroll.food_basket_discount_override is not none else '') }}"></label>
+  <label class="field col-4"><span>Substituir plano de saúde</span><input type="number" min="0" step="0.01" name="health_plan_discount_override" value="{{ fd.get('health_plan_discount_override', payroll.health_plan_discount_override if payroll.health_plan_discount_override is not none else '') }}"></label>
+  <label class="field col-4"><span>Outros descontos</span><input type="number" min="0" step="0.01" name="other_discounts" value="{{ fd.get('other_discounts', payroll.other_discounts or 0) }}"></label>
+  <label class="field col-4"><span>Adiantamento</span><input type="number" min="0" step="0.01" name="advance" value="{{ fd.get('advance', payroll.advance or 0) }}"></label>
+  <label class="field col-12"><span>Observações</span><textarea name="notes">{{ fd.get('notes', payroll.notes or '') }}</textarea></label>
+</div></section>
+<div class="form-actions"><a class="button button-secondary" href="{{ '/folhas/' ~ payroll.id if mode == 'edit' else '/folhas' }}">Cancelar</a><button class="button button-primary" type="submit">Salvar e calcular</button></div>
+</form>
+{% endblock %}

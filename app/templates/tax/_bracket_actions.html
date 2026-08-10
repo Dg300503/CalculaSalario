@@ -1,0 +1,4 @@
+<div class="actions">
+  {% if current_user.role in ['admin','operator'] %}<a class="button button-secondary button-small" href="/tabelas/{{ config.kind }}/faixas/{{ bracket.id }}/editar">Editar</a>{% endif %}
+  {% if current_user.role == 'admin' %}<form class="inline-form" method="post" action="/tabelas/{{ config.kind }}/faixas/{{ bracket.id }}/excluir" data-confirm="Excluir esta faixa?"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button button-danger button-small">Excluir</button></form>{% endif %}
+</div>

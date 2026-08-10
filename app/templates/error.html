@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block title %}Erro {{ status_code }}{% endblock %}
+{% block content %}
+<div class="card"><div class="card-body empty"><strong>Erro {{ status_code }}</strong>{{ detail }}<div style="margin-top:18px"><a class="btn btn-primary" href="/">Voltar ao painel</a></div></div></div>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Novo funcionário' if mode == 'create' else 'Editar funcionário' }} | Folha de Pagamentos{% endblock %}
+{% block content %}
+{% set fd = form_data if form_data is defined else {} %}
+<div class="page-heading">
+  <div><span class="eyebrow">Funcionários</span><h1>{{ 'Novo funcionário' if mode == 'create' else 'Editar funcionário' }}</h1><p>Os valores padrão são copiados para a folha no momento do cálculo.</p></div>
+</div>
+<form method="post" class="card form-card" action="{{ '/funcionarios/novo' if mode == 'create' else '/funcionarios/' ~ employee.id ~ '/editar' }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <section class="form-section">
+    <div class="form-section-heading"><h2>Identificação</h2><p>Dados usados para localizar e distinguir o funcionário.</p></div>
+    <div class="form-grid">
+      <label class="field col-3"><span>Matrícula</span><input name="registration_code" value="{{ fd.get('registration_code', employee.registration_code or '') }}" maxlength="40"></label>
+      <label class="field col-6"><span>Nome *</span><input name="name" value="{{ fd.get('name', employee.name or '') }}" required maxlength="180"></label>
+      <label class="field col-3"><span>CPF</span><input name="cpf" value="{{ fd.get('cpf', employee.cpf or '') }}" maxlength="20"></label>
+      <label class="field col-6"><span>Cargo</span><input name="job_title" value="{{ fd.get('job_title', employee.job_title or '') }}" maxlength="120"></label>
+      <div class="checkbox-field col-3"><input id="active" name="active" type="checkbox" {{ 'checked' if (fd.get('active') if form_data is defined else employee.active) }}><label for="active">Cadastro ativo</label></div>
+    </div>
+  </section>
+  <section class="form-section">
+    <div class="form-section-heading"><h2>Remuneração e jornada</h2><p>A hora-base é calculada dividindo o salário bruto pela jornada mensal.</p></div>
+    <div class="form-grid">
+      <label class="field col-4"><span>Salário bruto *</span><input name="gross_salary" type="number" step="0.01" min="0" value="{{ fd.get('gross_salary', employee.gross_salary or 0) }}" required></label>
+      <label class="field col-4"><span>Horas por mês *</span><input name="monthly_hours" type="number" step="0.001" min="0.001" value="{{ fd.get('monthly_hours', employee.monthly_hours or 220) }}" required></label>
+      <label class="field col-4"><span>Dependentes para IRRF</span><input name="dependents" type="number" step="1" min="0" value="{{ fd.get('dependents', employee.dependents or 0) }}"></label>
+      <label class="field col-4"><span>Outras deduções legais de IRRF</span><input name="legal_irrf_deductions" type="number" step="0.01" min="0" value="{{ fd.get('legal_irrf_deductions', employee.legal_irrf_deductions or 0) }}"></label>
+    </div>
+  </section>
+  <section class="form-section">
+    <div class="form-section-heading"><h2>Descontos padrão</h2><p>Podem ser substituídos individualmente em cada folha.</p></div>
+    <div class="form-grid">
+      <label class="field col-4"><span>Transporte</span><input name="transport_discount" type="number" step="0.01" min="0" value="{{ fd.get('transport_discount', employee.transport_discount or 0) }}"></label>
+      <label class="field col-4"><span>Cesta básica</span><input name="food_basket_discount" type="number" step="0.01" min="0" value="{{ fd.get('food_basket_discount', employee.food_basket_discount or 0) }}"></label>
+      <label class="field col-4"><span>Plano de saúde</span><input name="health_plan_discount" type="number" step="0.01" min="0" value="{{ fd.get('health_plan_discount', employee.health_plan_discount or 0) }}"></label>
+      <label class="field col-12"><span>Observações</span><textarea name="notes">{{ fd.get('notes', employee.notes or '') }}</textarea></label>
+    </div>
+  </section>
+  <div class="form-actions"><a class="button button-secondary" href="/funcionarios">Cancelar</a><button class="button button-primary" type="submit">Salvar funcionário</button></div>
+</form>
+{% endblock %}

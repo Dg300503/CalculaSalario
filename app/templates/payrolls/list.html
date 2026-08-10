@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Folhas de pagamento | Folha de Pagamentos{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><span class="eyebrow">Lançamentos e cálculo</span><h1>Folhas de pagamento</h1><p>Uma folha por funcionário e competência, com histórico de regras e tabelas utilizadas.</p></div>
+  {% if current_user.role in ['admin','operator'] %}<a class="button button-primary" href="/folhas/nova">Nova folha</a>{% endif %}
+</div>
+<div class="toolbar">
+  <form class="filters" method="get" action="/folhas">
+    <label class="field"><span>Funcionário</span><select name="employee_id"><option value="">Todos</option>{% for employee in employees %}<option value="{{ employee.id }}" {{ 'selected' if filter_employee_id == employee.id }}>{{ employee.name }}</option>{% endfor %}</select></label>
+    <label class="field"><span>Competência</span><input type="month" name="competence" value="{{ filter_competence }}"></label>
+    <label class="field"><span>Status</span><select name="status"><option value="">Todos</option><option value="draft" {{ 'selected' if filter_status == 'draft' }}>Rascunho</option><option value="closed" {{ 'selected' if filter_status == 'closed' }}>Fechada</option></select></label>
+    <button class="button button-secondary" type="submit">Filtrar</button>
+    <a class="button button-quiet" href="/folhas">Limpar</a>
+  </form>
+  <a class="button button-secondary" href="/folhas-exportar.xlsx?{% if filter_employee_id %}employee_id={{ filter_employee_id }}&{% endif %}competence={{ filter_competence }}&status={{ filter_status }}">Exportar Excel</a>
+</div>
+<section class="card">
+  <div class="card-header"><div><h2>Registros</h2><p>{{ payrolls|length }} folha(s) encontrada(s).</p></div><strong>{{ total|brl }}</strong></div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Funcionário</th><th>Competência</th><th>Pagamento em</th><th class="text-right">Total HE + DSR</th><th class="text-right">INSS</th><th class="text-right">IRRF</th><th class="text-right">Pagamento</th><th>Status</th><th></th></tr></thead>
+    <tbody>{% for payroll in payrolls %}<tr>
+      <td><a class="row-link" href="/folhas/{{ payroll.id }}">{{ payroll.employee_name_snapshot or payroll.employee.name }}</a></td>
+      <td>{{ payroll.competence|month_br }}</td><td>{{ payroll.payment_date|date_br }}</td><td class="text-right">{{ payroll.total_he|brl }}</td><td class="text-right">{{ payroll.inss_discount|brl }}</td><td class="text-right">{{ payroll.irrf_discount|brl }}</td><td class="text-right strong">{{ payroll.payment_amount|brl }}</td><td><span class="badge badge-{{ payroll.status }}">{{ 'Fechada' if payroll.status == 'closed' else 'Rascunho' }}</span></td>
+      <td class="text-right"><a class="button button-secondary button-small" href="/folhas/{{ payroll.id }}">Abrir</a></td>
+    </tr>{% else %}<tr><td colspan="9" class="empty-cell">Nenhuma folha encontrada.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endblock %}

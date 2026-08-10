@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Regras de horas extras | Folha de Pagamentos{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><span class="eyebrow">Configuração por vigência</span><h1>Regras de horas extras</h1><p>Faixas e adicionais usados conforme a competência da folha.</p></div>
+  {% if current_user.role in ['admin', 'operator'] %}<a class="button button-primary" href="/regras-horas-extras/nova">Nova regra</a>{% endif %}
+</div>
+<section class="card"><div class="table-wrap"><table>
+<thead><tr><th>Regra</th><th>Vigência</th><th class="text-right">1ª faixa</th><th class="text-right">2ª faixa</th><th class="text-right">Excedente</th><th class="text-right">Sábado</th><th class="text-right">Domingo</th><th>Status</th><th></th></tr></thead>
+<tbody>
+{% for rule in rules %}<tr>
+  <td><strong>{{ rule.name }}</strong>{% if rule.notes %}<div class="text-muted">{{ rule.notes }}</div>{% endif %}</td>
+  <td>{{ rule.valid_from|date_br }} a {{ rule.valid_to|date_br if rule.valid_to else 'sem término' }}</td>
+  <td class="text-right">{{ rule.common_tier1_limit|number_br(3) }}h / {{ rule.common_tier1_rate|percent }}</td>
+  <td class="text-right">{{ rule.common_tier2_limit|number_br(3) }}h / {{ rule.common_tier2_rate|percent }}</td>
+  <td class="text-right">{{ rule.common_tier3_rate|percent }}</td><td class="text-right">{{ rule.saturday_rate|percent }}</td><td class="text-right">{{ rule.sunday_rate|percent }}</td>
+  <td><span class="badge badge-{{ 'active' if rule.active else 'inactive' }}">{{ 'Ativa' if rule.active else 'Inativa' }}</span></td>
+  <td class="text-right"><div class="actions">{% if current_user.role in ['admin','operator'] %}<a class="button button-secondary button-small" href="/regras-horas-extras/{{ rule.id }}/editar">Editar</a>{% endif %}{% if current_user.role == 'admin' %}<form class="inline-form" method="post" action="/regras-horas-extras/{{ rule.id }}/excluir" data-confirm="Excluir esta regra?"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button button-danger button-small">Excluir</button></form>{% endif %}</div></td>
+</tr>{% else %}<tr><td colspan="9" class="empty-cell">Nenhuma regra cadastrada.</td></tr>{% endfor %}
+</tbody></table></div></section>
+{% endblock %}

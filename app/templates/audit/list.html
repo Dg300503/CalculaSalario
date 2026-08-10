@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Auditoria | Folha de Pagamentos{% endblock %}
+{% block content %}
+<div class="page-heading"><div><span class="eyebrow">Administração</span><h1>Auditoria</h1><p>Últimas 500 operações registradas no sistema.</p></div></div>
+<div class="toolbar"><form class="filters" method="get"><label class="field"><span>Entidade</span><input name="entity" value="{{ filter_entity }}" placeholder="payroll, employee..."></label><label class="field"><span>Ação</span><input name="action" value="{{ filter_action }}" placeholder="create, update..."></label><button class="button button-secondary">Filtrar</button><a class="button button-quiet" href="/auditoria">Limpar</a></form></div>
+<section class="card"><div class="table-wrap"><table><thead><tr><th>Data</th><th>Usuário</th><th>Ação</th><th>Entidade</th><th>ID</th><th>Detalhes</th></tr></thead><tbody>{% for entry in entries %}<tr><td>{{ entry.created_at|date_br }}</td><td>{{ entry.user.full_name if entry.user else 'Sistema' }}</td><td><span class="badge badge-inactive">{{ entry.action }}</span></td><td>{{ entry.entity }}</td><td>{{ entry.entity_id or '-' }}</td><td><code>{{ entry.details or '-' }}</code></td></tr>{% else %}<tr><td colspan="6" class="empty-cell">Nenhum registro de auditoria.</td></tr>{% endfor %}</tbody></table></div></section>
+{% endblock %}

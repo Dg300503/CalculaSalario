@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}{{ config.title }} | Folha de Pagamentos{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><span class="eyebrow">Tabelas versionadas</span><h1>{{ config.title }}</h1><p>O cálculo seleciona a versão ativa aplicável à competência ou à data de pagamento.</p></div>
+  {% if current_user.role in ['admin','operator'] %}<a class="button button-primary" href="/tabelas/{{ config.kind }}/nova">Nova tabela</a>{% endif %}
+</div>
+<div class="notice notice-info"><div><strong>Histórico por vigência</strong><span>Folhas fechadas preservam os resultados e as referências usadas no cálculo. Alterações afetam novos cálculos e folhas reabertas.</span></div></div>
+
+{% for version in versions %}
+<article class="version-card">
+  <div class="version-head">
+    <div>
+      <h2>{{ version.name }} <span class="badge badge-{{ 'active' if version.active else 'inactive' }}">{{ 'Ativa' if version.active else 'Inativa' }}</span></h2>
+      <div class="version-meta"><span>Vigência: {{ version.valid_from|date_br }} a {{ version.valid_to|date_br if version.valid_to else 'sem término' }}</span><span>{{ version.brackets|length }} faixa(s)</span></div>
+      {% if version.notes %}<p class="text-muted">{{ version.notes }}</p>{% endif %}
+      {% if version.source_url %}<a class="source-link" href="{{ version.source_url }}" target="_blank" rel="noopener">Fonte oficial ↗</a>{% endif %}
+    </div>
+    <div class="actions">
+      {% if current_user.role in ['admin','operator'] %}<a class="button button-secondary button-small" href="/tabelas/{{ config.kind }}/{{ version.id }}/editar">Editar tabela</a><a class="button button-primary button-small" href="/tabelas/{{ config.kind }}/{{ version.id }}/faixas/nova">Nova faixa</a>{% endif %}
+      {% if current_user.role == 'admin' %}<form class="inline-form" method="post" action="/tabelas/{{ config.kind }}/{{ version.id }}/excluir" data-confirm="Excluir a tabela {{ version.name }} e todas as suas faixas?"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button button-danger button-small">Excluir</button></form>{% endif %}
+    </div>
+  </div>
+  <div class="table-wrap"><table>
+    {% if config.kind == 'inss' %}
+      <thead><tr><th>Posição</th><th class="text-right">Valor mínimo</th><th class="text-right">Valor máximo</th><th class="text-right">Alíquota</th><th class="text-right">Contribuição acumulada</th><th></th></tr></thead>
+      <tbody>{% for bracket in version.brackets %}<tr><td>{{ bracket.position }}</td><td class="text-right">{{ bracket.min_value|brl }}</td><td class="text-right">{{ bracket.max_value|brl }}</td><td class="text-right">{{ bracket.rate|percent }}</td><td class="text-right strong">{{ bracket.max_contribution|brl }}</td><td class="text-right">{% include 'tax/_bracket_actions.html' %}</td></tr>{% else %}<tr><td colspan="6" class="empty-cell">Nenhuma faixa cadastrada.</td></tr>{% endfor %}</tbody>
+    {% elif config.kind == 'irrf' %}
+      <thead><tr><th>Posição</th><th class="text-right">Valor mínimo</th><th class="text-right">Valor máximo</th><th class="text-right">Alíquota</th><th class="text-right">Parcela a deduzir</th><th></th></tr></thead>
+      <tbody>{% for bracket in version.brackets %}<tr><td>{{ bracket.position }}</td><td class="text-right">{{ bracket.min_value|brl }}</td><td class="text-right">{{ bracket.max_value|brl if bracket.max_value is not none else 'Sem limite' }}</td><td class="text-right">{{ bracket.rate|percent }}</td><td class="text-right strong">{{ bracket.deduction|brl }}</td><td class="text-right">{% include 'tax/_bracket_actions.html' %}</td></tr>{% else %}<tr><td colspan="6" class="empty-cell">Nenhuma faixa cadastrada.</td></tr>{% endfor %}</tbody>
+    {% else %}
+      <thead><tr><th>Posição</th><th class="text-right">Rendimento mínimo</th><th class="text-right">Rendimento máximo</th><th>Regra de redução</th><th></th></tr></thead>
+      <tbody>{% for bracket in version.brackets %}<tr><td>{{ bracket.position }}</td><td class="text-right">{{ bracket.min_income|brl }}</td><td class="text-right">{{ bracket.max_income|brl }}</td><td>{% if bracket.flat_cap is not none %}Limite de {{ bracket.flat_cap|brl }}{% else %}{{ bracket.formula_constant|brl }} − ({{ bracket.formula_factor|percent(4) }} × rendimento){% endif %}</td><td class="text-right">{% include 'tax/_bracket_actions.html' %}</td></tr>{% else %}<tr><td colspan="5" class="empty-cell">Nenhuma faixa cadastrada.</td></tr>{% endfor %}</tbody>
+    {% endif %}
+  </table></div>
+</article>
+{% else %}
+<div class="card"><div class="empty-cell">Nenhuma tabela cadastrada.</div></div>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Novos parâmetros' if mode == 'create' else 'Editar parâmetros' }} | Folha de Pagamentos{% endblock %}
+{% block content %}
+{% set fd = form_data if form_data is defined else {} %}
+<div class="page-heading"><div><span class="eyebrow">Parâmetros IRRF</span><h1>{{ 'Novo conjunto' if mode == 'create' else 'Editar conjunto' }}</h1><p>O sistema usa a dedução legal quando ela for maior que o desconto simplificado.</p></div></div>
+<form method="post" class="card form-card" action="{{ '/tabelas/parametros-irrf/novo' if mode == 'create' else '/tabelas/parametros-irrf/' ~ item.id ~ '/editar' }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}"><section class="form-section"><div class="form-grid">
+<label class="field col-6"><span>Nome *</span><input name="name" value="{{ fd.get('name', item.name or '') }}" required></label><label class="field col-3"><span>Válido a partir de *</span><input type="date" name="valid_from" value="{{ fd.get('valid_from', item.valid_from|iso_date) }}" required></label><label class="field col-3"><span>Válido até</span><input type="date" name="valid_to" value="{{ fd.get('valid_to', item.valid_to|iso_date) }}"></label>
+<label class="field col-4"><span>Dedução mensal por dependente *</span><input type="number" min="0" step="0.01" name="dependent_deduction" value="{{ fd.get('dependent_deduction', item.dependent_deduction or 0) }}" required></label><label class="field col-4"><span>Limite do desconto simplificado *</span><input type="number" min="0" step="0.01" name="simplified_discount_limit" value="{{ fd.get('simplified_discount_limit', item.simplified_discount_limit or 0) }}" required></label><div class="checkbox-field col-3"><input id="active" type="checkbox" name="active" {{ 'checked' if (fd.get('active') if form_data is defined else item.active) }}><label for="active">Conjunto ativo</label></div>
+<label class="field col-12"><span>URL da fonte oficial</span><input type="url" name="source_url" value="{{ fd.get('source_url', item.source_url or '') }}"></label><label class="field col-12"><span>Observações</span><textarea name="notes">{{ fd.get('notes', item.notes or '') }}</textarea></label>
+</div></section><div class="form-actions"><a class="button button-secondary" href="/tabelas/parametros-irrf">Cancelar</a><button class="button button-primary">Salvar parâmetros</button></div></form>
+{% endblock %}
