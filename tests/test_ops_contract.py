@@ -8,6 +8,13 @@ ROOT = Path(__file__).resolve().parents[1]
 OPS = ROOT / "ops"
 
 
+def test_version_file_matches_application_version():
+    version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+    package = (ROOT / "app" / "__init__.py").read_text(encoding="utf-8")
+
+    assert f'__version__ = "{version}"' in package
+
+
 def test_production_compose_uses_versioned_image_and_named_volume():
     compose_path = ROOT / "compose.production.yaml"
     content = compose_path.read_text(encoding="utf-8")

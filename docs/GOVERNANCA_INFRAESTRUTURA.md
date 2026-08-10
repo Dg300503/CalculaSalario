@@ -45,25 +45,27 @@ O estado deve qualificar a evidência, não a intenção. Um recurso presente no
 
 | Item | Estado | Evidência ou pendência |
 |---|---|---|
-| Aplicação Python 3.12, FastAPI e Uvicorn | Versionado | `Dockerfile`, `requirements.txt` e `app/`. |
-| Compose com `app`, `db` e volume `postgres_data` | Versionado | `docker-compose.yml`. |
-| PostgreSQL 17 sem porta publicada | Versionado | Serviço `db` no Compose. |
-| Healthchecks da aplicação e do banco | Versionado | `Dockerfile` e `docker-compose.yml`. |
+| Aplicação Python 3.12, FastAPI e Uvicorn | Verificado | Imagem `calcula-salario:1.1.0` construída e saudável no `srvinfra`. |
+| Compose com `app`, `db` e volume `postgres_data` | Verificado | Serviços executados por `compose.production.yaml`; persistência comprovada após restart. |
+| PostgreSQL 17 sem porta publicada | Verificado | `postgres:17-alpine` saudável e acessível apenas pela rede Compose. |
+| Healthchecks da aplicação e do banco | Verificado | Aplicação e banco saudáveis antes e após backup, restart e restore drill. |
 | Container da aplicação sem privilégio root | Versionado | Usuário `app`, UID 10001, no `Dockerfile`. |
-| Migrations Alembic no entrypoint | Versionado | `docker/entrypoint.sh` e `migrations/`. |
+| Migrations Alembic no entrypoint | Verificado | Revisão `ace8fb80912f` observada na produção e no restore drill. |
 | Testes e integração PostgreSQL no CI | Verificado | PR #2, execução GitHub Actions `31421145978`, aprovada em Python 3.12 com PostgreSQL. |
-| Backup e restore PostgreSQL manuais | Versionado | `scripts/docker_db.py`. |
+| Backup e restore PostgreSQL root-owned | Verificado | Backup validado no host e restore concluído em PostgreSQL descartável isolado. |
 | Formatação, cobertura e auditoria de dependências no CI | Verificado | PR #2, execução GitHub Actions `31421145978`, aprovada. |
 | Validação Bash e ShellCheck | Verificado | PR #2 e validação reproduzível executada no `srvinfra`. |
-| Compose de produção com imagem versionada | Versionado | `compose.production.yaml` renderizado no `srvinfra` sem iniciar serviços. |
-| Workflow de Release SemVer | Versionado | `.github/workflows/release.yml`; falta publicar e executar a primeira Release. |
-| Runner dedicado de produção | Versionado | Instalador e contrato definidos; falta registro e serviço no host. |
-| Deploy, backup, restore e rollback root-owned | Versionado | Scripts em `ops/`; falta instalar e testar como root no host. |
+| Compose de produção com imagem versionada | Verificado | Imagem `calcula-salario:1.1.0`, bind `192.168.100.15:5181` e volume nomeado observados. |
+| Workflow de Release SemVer | Verificado | Release `v1.1.0`, execução `31425477416`, concluída com deploy idempotente. |
+| Runner dedicado de produção | Verificado | Runner `2.336.0`, serviço systemd ativo e habilitado, labels de produção e acessos negativos testados. |
+| Deploy, backup e restore root-owned | Verificado | Instalação, idempotência, lock, backup e restore drill comprovados no host. |
+| Rollback root-owned | Versionado | Comando instalado; falta ensaio entre duas imagens saudáveis. |
 | Destino `srvinfra` em `192.168.100.15` | Verificado | Hostname e endereço confirmados por sessão SSH em 2026-08-10. |
-| Portainer no host, sem stack do CalculaSalario | Pendente | Porta 9443 observada e ausência da stack informada pelo responsável; falta inspeção via Docker com `sudo`. |
-| Restore drill, rollback e testes de falha | Pendente | Exigem ambiente isolado e evidência operacional. |
-| Exportação de backup criptografado | Versionado | Scripts root-owned e PowerShell copiam somente `.backup.age` com checksum; falta instalar e executar. |
-| Backup criptografado fora do host | Pendente | Destino e custódia definidos no `t001521`; falta instalar `age`, transferir, descriptografar e testar restauração isolada. |
+| Portainer no host, sem stack anterior do CalculaSalario | Verificado | Inventário Docker privilegiado confirmou Portainer e ausência de recursos anteriores do projeto. |
+| Restore drill isolado | Verificado | PostgreSQL 17 sem rede, porta ou volume restaurou migration e usuário; container e plaintext removidos. |
+| Rollback entre imagens | Pendente | Exige a imagem PATCH `1.1.1` saudável antes do retorno ensaiado para `1.1.0`. |
+| Exportação de backup criptografado | Verificado | `.backup.age` e checksum exportados como `root:nauter 0640`; dump em claro permaneceu `root:root 0600`. |
+| Backup criptografado fora do host | Verificado | Transferência, checksum, descriptografia, assinatura `PGDMP` e restore isolado comprovados. |
 
 ### 2.2 Evidências locais desta revisão
 
@@ -84,9 +86,9 @@ Os testes locais foram executados com Python 3.14. A confirmação oficial de
 compatibilidade foi obtida no CI e na imagem com Python 3.12 na execução
 `31421145978` do PR #2.
 
-### 2.3 Evidências do `srvinfra` em 2026-08-10
+### 2.3 Evidências anteriores ao bootstrap em 2026-08-10
 
-Inspeção SSH somente leitura:
+Inspeção SSH somente leitura registrada antes de qualquer alteração:
 
 | Verificação | Resultado |
 |---|---|
@@ -99,6 +101,21 @@ Inspeção SSH somente leitura:
 | Caminhos propostos | Ainda ausentes, sem colisão observada. |
 | Containers, imagens e volumes | Pendentes; a conta humana exige `sudo` para consultar o Docker Engine. |
 | Serviço existente na porta 5180 | Acesso por `192.168.100.15:5180` respondeu HTTP 302; acesso por `centrasa.corp:5180` não conectou a partir do `t001521`. |
+
+### 2.4 Evidências de produção em 2026-08-10
+
+| Verificação | Resultado |
+|---|---|
+| Inventário privilegiado | `centrasa`, Portainer e Nginx Proxy Manager preservados; porta 5181 e nomes do novo projeto sem colisão. |
+| Primeiro deploy | Versão `1.1.0`, SHA `c6dbb9c640a7501845a38f7af6367d6a1eca88b5`, imagem e labels coincidentes. |
+| Aplicação | `http://192.168.100.15:5181`, login HTTP 200 e healthcheck com PostgreSQL. |
+| Persistência | Login com senha alterada e mesmo volume `calcula_salario_postgres_data` após restart. |
+| Backup local | Dumps `pg_dump -Fc`, checksums válidos e aplicação saudável após parada controlada. |
+| Cópia externa | `age` no host e no `t001521`, chave privada com ACL local, `.age` transferido e checksum válido. |
+| Restore drill | Container PostgreSQL 17 com `network=none`, sem portas ou volume; migration `ace8fb80912f` e um usuário restaurados. |
+| Lock e idempotência | Segunda manutenção rejeitada pelo lock; mesma versão saudável não recriou serviços. |
+| Runner | Serviço systemd ativo/habilitado; sem Docker, ambiente ou backup; sudoers validado pelo `visudo`. |
+| Release | Execução `31425477416` aprovada; job no host chamou somente o deploy root-owned e foi idempotente. |
 
 ## 3. Acesso SSH e administração
 
@@ -228,32 +245,32 @@ build, troca atômica do ambiente, Compose sem build na etapa de subida,
 healthcheck e imagem efetivamente executada. Repetir a mesma versão saudável
 deve ser idempotente.
 
-Este fluxo está `Pendente`; o comando acima é um contrato proposto, não uma
-capacidade atualmente instalada.
+Este fluxo foi `Verificado` pela Release `v1.1.0`, execução `31425477416`. O job
+no host executou somente o comando root-owned e registrou deploy idempotente.
 
-## 6. Contrato proposto do host
+## 6. Contrato do host
 
 Os valores abaixo precisam ser aprovados e observados no host antes de passarem
 de `Pendente` para `Verificado`.
 
-| Recurso | Padrão proposto | Estado |
+| Recurso | Padrão efetivo | Estado |
 |---|---|---|
 | Host | `srvinfra` (`192.168.100.15`) | Verificado |
-| Clone | `/opt/calcula-salario/src` | Pendente — ausente no host |
-| Compose | `/opt/calcula-salario/src/docker-compose.yml` | Pendente — ausente no host |
-| Serviços | `app` e `db` | Versionado |
-| Imagem da aplicação | `calcula-salario:<versão>` | Versionado |
-| Volume lógico | `postgres_data:/var/lib/postgresql/data` | Versionado |
-| Nome real do volume | Derivado de `COMPOSE_PROJECT_NAME`; confirmar no host | Pendente |
-| Ambiente | `/etc/calcula-salario/calcula-salario.env`, modo `0600` | Pendente — ausente no host |
-| Backups locais | `/var/backups/calcula-salario` | Pendente — ausente no host |
-| Estado de deploys | `/var/lib/calcula-salario/deployments` | Pendente — ausente no host |
-| Lock global | `/run/lock/calcula-salario-maintenance.lock` | Versionado |
-| Log local | `/var/log/calcula-salario-deploy.log` | Pendente — ausente no host |
-| Bind e porta | `192.168.100.15:5181` | Verificado — porta livre |
-| URL por IP | `http://192.168.100.15:5181` | Pendente de deploy e teste |
+| Clone | `/opt/calcula-salario/src` | Verificado |
+| Compose | `/opt/calcula-salario/src/compose.production.yaml` | Verificado |
+| Serviços | `app` e `db` | Verificado |
+| Imagem da aplicação | `calcula-salario:<versão>` | Verificado |
+| Volume lógico | `postgres_data:/var/lib/postgresql/data` | Verificado |
+| Nome real do volume | `calcula_salario_postgres_data` | Verificado |
+| Ambiente | `/etc/calcula-salario/calcula-salario.env`, modo `0600` | Verificado |
+| Backups locais | `/var/backups/calcula-salario`, diretório `0700` | Verificado |
+| Estado de deploys | `/var/lib/calcula-salario/deployments` | Verificado |
+| Lock global | `/run/lock/calcula-salario-maintenance.lock` | Verificado |
+| Log local | `/var/log/calcula-salario-deploy.log`, modo `0600` | Verificado |
+| Bind e porta | `192.168.100.15:5181` | Verificado |
+| URL por IP | `http://192.168.100.15:5181` | Verificado |
 | URL por nome opcional | `http://calcula-salario.centrasa.corp:5181` | Pendente de novo registro DNS, sem bloquear o deploy |
-| Proxy e TLS iniciais | Sem proxy; HTTP; `HTTPS_ONLY=false` | Versionado |
+| Proxy e TLS iniciais | Sem proxy; HTTP; `HTTPS_ONLY=false` | Verificado |
 
 O arquivo persistente de ambiente conterá segredos e configuração operacional,
 ficará fora do clone, pertencerá a `root` e terá modo `0600`. O deploy deverá
@@ -279,18 +296,17 @@ novo registro A dedicado, `calcula-salario.centrasa.corp`, apontando para
 `192.168.100.15`. Como não haverá proxy inicialmente, a porta `5181` fará parte
 da URL. A porta `5180` permanece reservada para o serviço já existente.
 
-O Compose de produção deverá usar `image: calcula-salario:${CALCULA_SALARIO_IMAGE_TAG}`
-e não `build:` durante a troca. A adaptação do Compose atual para esse contrato
-ainda está `Pendente` e deve manter um caminho de desenvolvimento separado ou
-um arquivo override explícito.
+O Compose de produção usa `image: calcula-salario:${CALCULA_SALARIO_IMAGE_TAG}`
+e não `build:` durante a troca. O caminho de desenvolvimento permanece separado
+em `docker-compose.yml`.
 
 ## 7. Runner e segurança
 
-Padrão proposto para o runner:
+Padrão efetivo para o runner:
 
 - usuário `github-runner-calcula-salario`;
 - serviço systemd dedicado;
-- labels `self-hosted`, `linux`, `x64` e `calcula-salario-prod`;
+- labels `self-hosted`, `linux`, `x64` e `centrasa-prod`;
 - sem participação no grupo `docker`;
 - sem acesso ao volume PostgreSQL, `.env`, backups ou credenciais da aplicação;
 - sem sudo genérico.
@@ -306,21 +322,22 @@ operação. Não conceder ao runner acesso direto a shell administrativo, Docker
 Git, instalação de pacotes, backup, restore ou rollback. Validar a regra com
 `visudo -cf` e testar comandos permitidos e negados.
 
-O runner, serviço e sudoers estão `Pendentes` e exigem sessão administrativa.
+Runner, serviço e sudoers estão `Verificados`. O usuário não pertence ao grupo
+Docker, não lê ambiente ou backups e o sudoers passou em `visudo -cf`.
 
 ## 8. Lock, backup, restore e rollback
 
-Backup, deploy, restore e rollback compartilharão um lock global não bloqueante.
+Backup, deploy, restore e rollback compartilham um lock global não bloqueante.
 Chamadas manuais adquirem o lock; chamadas internas herdam o lock. Uma segunda
 manutenção simultânea falha antes de alterar imagem, ambiente ou dados.
 
 ### 8.1 Backup
 
-O repositório possui backup lógico em formato custom do `pg_dump`, mas o script
-atual não para a aplicação. Portanto ele é `Versionado` como backup online e
-não deve ser descrito como backup frio.
+O backup root-owned usa formato custom do `pg_dump`, para a aplicação antes da
+cópia lógica e mantém apenas o PostgreSQL ativo. O dump é consistente e foi
+validado com `pg_restore --list`; não é snapshot físico nem cópia fria do volume.
 
-O procedimento root-owned de produção deverá:
+O procedimento root-owned de produção:
 
 1. adquirir ou herdar o lock;
 2. parar `app` para impedir novas gravações;
@@ -348,9 +365,8 @@ Entretanto, uma cópia somente no mesmo servidor não protege contra perda do
 disco, comprometimento, exclusão acidental abrangente ou indisponibilidade total
 do host. Por isso a governança mantém uma segunda cópia fora do servidor.
 
-O destino e o custodiante externos estão definidos abaixo. A proteção permanece
-`Pendente` até a primeira cópia ser transferida, descriptografada e restaurada
-com sucesso em ambiente isolado.
+O destino e o custodiante externos estão definidos abaixo. A proteção foi
+`Verificada` por transferência, checksum, descriptografia e restore isolado.
 
 ### 8.2 Cópia externa provisória no `t001521`
 
@@ -381,8 +397,8 @@ A chave privada nunca fica no `srvinfra`. O servidor precisa apenas do recipient
 público do `age`, que não permite descriptografar backups. Se o `t001521` estiver
 desligado, o backup local no servidor é preservado e a cópia externa é retomada
 na próxima execução. Para atender ao RPO externo de 24 horas, o PC precisa
-executar a tarefa de cópia ao menos uma vez por dia. Este fluxo permanece
-`Pendente` até comprovar geração, transferência, descriptografia e restore.
+executar a tarefa de cópia ao menos uma vez por dia. A primeira execução foi
+comprovada; agendamento e retenção automática permanecem pendentes.
 
 ### 8.3 Restore
 
@@ -406,23 +422,25 @@ O Portainer não é requisito para backup, restore ou rollback.
 
 ## 9. Portainer e primeira implantação
 
-O `srvinfra` possui Portainer, mas ainda não existe stack do CalculaSalario.
-Portanto não há migração nem volume preexistente deste projeto a remover. A
-primeira implantação será criada diretamente pelo Compose root-owned e apenas
-observada no Portainer.
+O `srvinfra` possui Portainer, mas não existia stack ou volume do CalculaSalario
+antes desta implantação. O projeto foi criado diretamente pelo Compose
+root-owned; o Portainer não participa de deploy, backup, restore ou rollback.
 
-Em uma janela controlada:
+Resultado da janela controlada:
 
-1. confirmar no host que não existem containers, projeto Compose ou volume com nomes conflitantes;
-2. confirmar que `5181` está livre;
-3. instalar diretórios, ambiente, scripts e permissões root-owned;
-4. construir a imagem versionada no `srvinfra`;
-5. criar o volume PostgreSQL e subir `db` e `app` pelo Compose;
-6. validar healthchecks, Alembic, login e troca da senha inicial;
-7. criar e validar o primeiro backup;
-8. reiniciar os serviços e comprovar persistência;
-9. confirmar que o Portainer observa a stack sem controlá-la;
-10. executar restore drill em ambiente isolado antes de habilitar releases automáticas.
+1. inventário privilegiado confirmou ausência de nomes e volumes conflitantes;
+2. porta `5181` foi confirmada livre;
+3. diretórios, ambiente, scripts e permissões root-owned foram instalados;
+4. imagem versionada foi construída no `srvinfra`;
+5. volume PostgreSQL, `db` e `app` foram criados pelo Compose;
+6. healthchecks, Alembic, login e troca da senha inicial foram validados;
+7. backups local e criptografado externo foram validados;
+8. restart preservou volume, login e saúde;
+9. Release automatizada executou somente o contrato root-owned;
+10. restore drill isolado foi concluído e removido sem tocar na produção.
+
+A confirmação visual no Portainer permanece opcional e pendente; o inventário
+do Docker Engine já prova os recursos efetivos e o Portainer não os controla.
 
 O primeiro deploy automatizado deve ser uma versão PATCH pequena, sem migration
 destrutiva e com rollback previamente ensaiado.
@@ -445,62 +463,62 @@ Antes da primeira publicação, o projeto deve fornecer Dockerfile sem root,
 Compose sem credenciais, healthchecks, scripts root-owned, runbook, testes de
 persistência, restore drill e evidência de rollback.
 
-## 11. Demandas atuais não concluídas
+## 11. Demandas e revisão
 
 Nenhum item desta tabela pode ser marcado como `Verificado` sem evidência no
-host ou teste reproduzível. Donos e datas devem ser preenchidos pelos
-responsáveis, não inferidos pela automação.
+host ou teste reproduzível. A próxima revisão operacional foi definida para
+`2026-09-10`; itens de segurança ainda pendentes devem ser reavaliados antes.
 
 | Demanda | Estado | Dono | Risco | Dependências | Evidência esperada | Revalidar em |
 |---|---|---|---|---|---|---|
-| Validar host, porta 5181 e HTTP sem proxy | Pendente | Nauter Daguier | Alto | Acesso ao `srvinfra` | Inventário e healthcheck pela URL por IP | A definir |
-| Consolidar lint, formato, cobertura e auditoria no CI | Verificado | Nauter Daguier | Médio | Publicação da branch | Workflow verde no PR #2, execução `31421145978` | A definir |
-| Incluir Bash e ShellCheck no CI | Verificado | Nauter Daguier | Médio | Publicação da branch | Gates verdes no PR #2 e validação reproduzível no host | A definir |
-| Implementar validação de Release, tag, `VERSION` e SHA | Versionado | Nauter Daguier | Alto | Primeira Release | Releases válidas e inválidas testadas | A definir |
-| Adaptar Compose para imagem versionada em produção | Versionado | Nauter Daguier | Alto | Bootstrap do host | Compose renderizado e deploy de teste | A definir |
-| Instalar runner dedicado | Pendente | Nauter Daguier | Alto | Host, GitHub Environment e token efêmero | Serviço, labels e job controlado | A definir |
-| Instalar deploy e sudoers root-owned | Pendente | Nauter Daguier | Crítico | Revisão de segurança | Permissões, validações e testes negativos | A definir |
-| Implementar lock, backup, restore e rollback root-owned | Pendente | Nauter Daguier | Crítico | Paths, retenção e janela | Testes de sucesso, falha e concorrência | A definir |
-| Fazer primeira implantação pelo Compose e observar no Portainer | Pendente | Nauter Daguier | Alto | Host preparado e porta livre | Persistência após restart e aceite | A definir |
-| Testar idempotência, healthcheck falho e conflito de tag | Pendente | Nauter Daguier | Alto | Ambiente de homologação | Logs locais e resultados registrados | A definir |
-| Executar restore drill e rollback de imagem | Pendente | Nauter Daguier | Crítico | Backup validado e homologação | Relatório com RPO/RTO medidos | A definir |
-| Criar backup criptografado no `t001521` | Pendente | Bernardo Garcia Marques | Crítico | `age`, chave, SCP e retenção | Restauração comprovada da cópia externa | A definir |
-| Definir custódia e rotação de credenciais | Pendente | Nauter Daguier | Crítico | Responsáveis e cofre | Procedimento aprovado sem expor segredo | A definir |
-| Definir retenção de backups e logs | Pendente | Nauter Daguier | Alto | Capacidade e requisitos legais | Política e expurgo testado | A definir |
-| Planejar atualização de Python e dependências | Pendente | Nauter Daguier | Médio | Política de suporte e auditoria | PR testado e plano periódico | A definir |
-| Migrar o cliente de testes de `httpx` para `httpx2` | Pendente | Nauter Daguier | Baixo | Compatibilidade FastAPI/Starlette | Suíte sem aviso de depreciação | A definir |
+| Validar host, porta 5181 e HTTP sem proxy | Verificado | Nauter Daguier | Alto | Acesso ao `srvinfra` | Inventário, login e healthcheck pelo IP | 2026-09-10 |
+| Consolidar lint, formato, cobertura e auditoria no CI | Verificado | Nauter Daguier | Médio | Publicação da branch | Workflows verdes nos PRs #2 a #4 | 2026-09-10 |
+| Incluir Bash e ShellCheck no CI | Verificado | Nauter Daguier | Médio | Publicação da branch | Gates verdes e validação reproduzível no host | 2026-09-10 |
+| Implementar validação de Release, tag, `VERSION` e SHA | Verificado | Nauter Daguier | Alto | Primeira Release | Execução `31425477416` aprovada | 2026-09-10 |
+| Adaptar Compose para imagem versionada em produção | Verificado | Nauter Daguier | Alto | Bootstrap do host | Imagem, bind, volume e healthcheck observados | 2026-09-10 |
+| Instalar runner dedicado | Verificado | Nauter Daguier | Alto | Token efêmero | Serviço, labels e job controlado aprovados | 2026-09-10 |
+| Instalar deploy e sudoers root-owned | Verificado | Nauter Daguier | Crítico | Revisão de segurança | Permissões e testes negativos aprovados | 2026-09-10 |
+| Implementar lock, backup e restore root-owned | Verificado | Nauter Daguier | Crítico | Paths e janela | Sucesso, checksum, restore e concorrência testados | 2026-09-10 |
+| Fazer primeira implantação pelo Compose | Verificado | Nauter Daguier | Alto | Host preparado e porta livre | Persistência após restart e aceite funcional | 2026-09-10 |
+| Testar idempotência e lock concorrente | Verificado | Nauter Daguier | Alto | Produção assistida | Logs locais e resultado da Release | 2026-09-10 |
+| Testar healthcheck falho e conflito real de tag | Pendente | Nauter Daguier | Alto | Homologação descartável | Falhas simuladas sem impacto na produção | 2026-08-17 |
+| Executar restore drill isolado | Verificado | Nauter Daguier | Crítico | Backup validado | Migration e usuário restaurados sem acesso à produção | 2026-09-10 |
+| Executar rollback de imagem | Pendente | Nauter Daguier | Crítico | Imagens `1.1.0` e `1.1.1` saudáveis | Retorno e redeploy com healthcheck | 2026-08-17 |
+| Criar backup criptografado no `t001521` | Verificado | Bernardo Garcia Marques | Crítico | `age`, chave e SCP | Checksum, descriptografia e restore comprovados | 2026-09-10 |
+| Definir custódia e rotação de credenciais | Pendente | Nauter Daguier | Crítico | Responsáveis e cofre | Procedimento aprovado sem expor segredo | 2026-08-17 |
+| Automatizar retenção de backups e logs | Pendente | Nauter Daguier | Alto | Capacidade e requisitos legais | Política e expurgo testado em alvos descartáveis | 2026-08-17 |
+| Planejar atualização de Python e dependências | Pendente | Nauter Daguier | Médio | Política de suporte e auditoria | PR testado e plano periódico | 2026-09-10 |
+| Migrar o cliente de testes de `httpx` para `httpx2` | Pendente | Nauter Daguier | Baixo | Compatibilidade FastAPI/Starlette | Suíte sem aviso de depreciação | 2026-09-10 |
 
-## 12. Informações necessárias antes da implementação
+## 12. Pendências posteriores à primeira implantação
 
-Os pontos abaixo ainda precisam ser confirmados durante a preparação para
-executar a governança de produção sem suposições arriscadas:
+Bootstrap, deploy, runner, backup e restore drill foram concluídos. Permanecem:
 
-1. sessão administrativa com `sudo` para inventariar Docker/Portainer e executar o bootstrap;
-2. janela de mudança e canal de comunicação de incidentes;
-3. instalação do `age` no `srvinfra` e no `t001521`, seguida da geração local da chave;
-4. ambiente disponível para restore drill e simulações de falha;
-5. opcionalmente, criação do registro A `calcula-salario.centrasa.corp`.
+1. testar rollback real depois da publicação da imagem `1.1.1`;
+2. definir cofre, rotação de credenciais e canal de incidentes;
+3. automatizar retenção e agendamento da cópia externa;
+4. criar homologação descartável para falhas de healthcheck e conflito de tag;
+5. opcionalmente, criar `calcula-salario.centrasa.corp`, sem alterar o domínio raiz.
 
-Até essas respostas existirem, é possível evoluir e testar CI e scripts em
-ambiente isolado, mas não instalar runner ou sudoers nem executar deploy de
-produção.
+Essas pendências não invalidam a primeira implantação, mas não devem ser
+promovidas para `Verificado` sem a evidência indicada na tabela.
 
 ## 13. Checklist de aceite
 
-- [x] Branch e Pull Request identificados: PR #2 integrado em `main`.
-- [x] CI, lint, formato, Bash, ShellCheck, testes, cobertura e auditoria aprovados na execução `31421145978`.
-- [ ] Release estável aponta para commit de `main` e coincide com `VERSION`.
-- [ ] Backup validado foi criado antes da troca.
-- [ ] Imagem contém versão e SHA esperados.
-- [ ] Serviços `app` e `db` estão saudáveis, com porta e volume esperados.
-- [ ] Alembic está na revisão esperada.
-- [ ] Login, funcionários, folhas, regras, auditoria e relatórios persistem após restart.
-- [ ] Falha simulada preserva backup e volume.
-- [ ] Lock concorrente falha antes de qualquer alteração.
-- [ ] Rollback de imagem e restore drill foram testados.
-- [ ] Logs locais e do GitHub não expõem conteúdo operacional ou segredos.
-- [ ] Responsável, substituto, pendências e próxima revisão estão registrados.
-- [ ] Evidências foram anexadas sem dados pessoais ou financeiros.
+- [x] Branches e Pull Requests #2, #3 e #4 identificados e integrados.
+- [x] CI, lint, formato, Bash, ShellCheck, testes, cobertura e auditoria aprovados.
+- [x] Release `v1.1.0` aponta para commit de `main` e coincide com `VERSION` daquela tag.
+- [x] Backup validado foi criado antes e depois das manutenções assistidas.
+- [x] Imagem contém versão e SHA esperados.
+- [x] Serviços `app` e `db` estão saudáveis, com porta e volume esperados.
+- [x] Alembic está na revisão `ace8fb80912f`.
+- [x] Login e senha alterada persistiram após restart; dados estruturais foram preservados.
+- [x] Lock concorrente falhou antes de qualquer alteração.
+- [x] Restore drill isolado foi testado e totalmente removido.
+- [ ] Rollback real entre `1.1.1` e `1.1.0` foi testado.
+- [x] Logs locais e do GitHub inspecionados sem segredos ou conteúdo de negócio.
+- [x] Responsáveis, substituto, pendências e revisão em `2026-09-10` registrados.
+- [x] Evidências registradas sem dados pessoais ou financeiros.
 
 ## Referências
 
