@@ -48,8 +48,8 @@ O estado deve qualificar a evidência, não a intenção. Um recurso presente no
 | Workflow de Release SemVer | Pendente | Não existe workflow de produção no repositório. |
 | Runner dedicado de produção | Pendente | Exige decisão e sessão administrativa no host. |
 | Deploy, backup, restore e rollback root-owned | Pendente | Scripts e regras sudoers ainda não existem. |
-| Destino `srvinfra` em `192.168.100.15` | Pendente | Destino informado pelo responsável; falta observação por sessão SSH. |
-| Portainer no host, sem stack do CalculaSalario | Pendente | Estado informado pelo responsável; falta observação no host. |
+| Destino `srvinfra` em `192.168.100.15` | Verificado | Hostname e endereço confirmados por sessão SSH em 2026-08-10. |
+| Portainer no host, sem stack do CalculaSalario | Pendente | Porta 9443 observada e ausência da stack informada pelo responsável; falta inspeção via Docker com `sudo`. |
 | Restore drill, rollback e testes de falha | Pendente | Exigem ambiente isolado e evidência operacional. |
 | Backup criptografado fora do host | Pendente | Destino, custódia, retenção e restauração precisam ser definidos. |
 
@@ -69,18 +69,33 @@ produção:
 Os testes locais foram executados com Python 3.14. A confirmação oficial de
 compatibilidade permanece a execução do CI e da imagem com Python 3.12.
 
+### 2.3 Evidências do `srvinfra` em 2026-08-10
+
+Inspeção SSH somente leitura:
+
+| Verificação | Resultado |
+|---|---|
+| Host | `srvinfra`, acessível em `192.168.100.15` por SSH na porta 22. |
+| Conta humana | `nauter`, sem grupo `docker` e sem acesso direto ao socket Docker. |
+| Disco raiz | 70 GB totais, 58 GB disponíveis e 13% utilizados. |
+| Docker | Serviço ativo; cliente Docker 29.6.2; Compose 5.3.1. |
+| Portas | `5180`, `9443` e `22` ocupadas; `5181` livre. |
+| DNS | `centrasa.corp` não resolveu para `192.168.100.15`; retornou somente endereço IPv6. |
+| Caminhos propostos | Ainda ausentes, sem colisão observada. |
+| Containers, imagens e volumes | Pendentes; a conta humana exige `sudo` para consultar o Docker Engine. |
+
 ## 3. Acesso SSH e administração
 
 O acesso humano deve usar chave SSH individual a partir de máquina autorizada.
 Nunca registrar chave privada, senha ou token neste documento, no repositório ou
 em logs de automação.
 
-O host de produção definido é o `srvinfra`, no endereço `192.168.100.15`.
-O usuário e a porta SSH ainda precisam ser confirmados. O acesso seguirá este
-formato, sem incluir credenciais:
+O host de produção é o `srvinfra`, no endereço `192.168.100.15`. O acesso
+humano verificado usa a conta individual `nauter` e SSH na porta 22, sem incluir
+credenciais no comando ou neste documento:
 
 ```bash
-ssh <usuario-individual>@192.168.100.15
+ssh nauter@192.168.100.15
 ```
 
 Para acessar uma porta publicada apenas em loopback:
@@ -198,20 +213,21 @@ de `Pendente` para `Verificado`.
 
 | Recurso | Padrão proposto | Estado |
 |---|---|---|
-| Host | `srvinfra` (`192.168.100.15`) | Pendente de observação |
-| Clone | `/opt/calcula-salario/src` | Versionado |
-| Compose | `/opt/calcula-salario/src/docker-compose.yml` | Versionado |
+| Host | `srvinfra` (`192.168.100.15`) | Verificado |
+| Clone | `/opt/calcula-salario/src` | Pendente — ausente no host |
+| Compose | `/opt/calcula-salario/src/docker-compose.yml` | Pendente — ausente no host |
 | Serviços | `app` e `db` | Versionado |
 | Imagem da aplicação | `calcula-salario:<versão>` | Versionado |
 | Volume lógico | `postgres_data:/var/lib/postgresql/data` | Versionado |
 | Nome real do volume | Derivado de `COMPOSE_PROJECT_NAME`; confirmar no host | Pendente |
-| Ambiente | `/etc/calcula-salario/calcula-salario.env`, modo `0600` | Versionado |
-| Backups locais | `/var/backups/calcula-salario` | Versionado |
-| Estado de deploys | `/var/lib/calcula-salario/deployments` | Versionado |
+| Ambiente | `/etc/calcula-salario/calcula-salario.env`, modo `0600` | Pendente — ausente no host |
+| Backups locais | `/var/backups/calcula-salario` | Pendente — ausente no host |
+| Estado de deploys | `/var/lib/calcula-salario/deployments` | Pendente — ausente no host |
 | Lock global | `/run/lock/calcula-salario-maintenance.lock` | Versionado |
-| Log local | `/var/log/calcula-salario-deploy.log` | Versionado |
-| Bind e porta | `192.168.100.15:5181` | Versionado |
-| URL inicial | `http://centrasa.corp:5181` | Pendente de DNS e teste |
+| Log local | `/var/log/calcula-salario-deploy.log` | Pendente — ausente no host |
+| Bind e porta | `192.168.100.15:5181` | Verificado — porta livre |
+| URL por IP | `http://192.168.100.15:5181` | Pendente de deploy e teste |
+| URL por nome | `http://centrasa.corp:5181` | Pendente de correção DNS e teste |
 | Proxy e TLS iniciais | Sem proxy; HTTP; `HTTPS_ONLY=false` | Versionado |
 
 O arquivo persistente de ambiente conterá segredos e configuração operacional,
@@ -231,9 +247,11 @@ HTTPS_ONLY=false
 PROXY_HEADERS=false
 ```
 
-O DNS interno deve resolver `centrasa.corp` para `192.168.100.15`. Como não
-haverá proxy inicialmente, a porta `5181` fará parte da URL. A porta `5180`
-permanece reservada para o serviço já existente.
+O DNS interno deve resolver `centrasa.corp` para `192.168.100.15`. A inspeção
+de 2026-08-10 retornou apenas um endereço IPv6, portanto o nome não será usado
+como evidência de aceite até a correção DNS. Enquanto isso, o teste controlado
+pode usar o IP. Como não haverá proxy inicialmente, a porta `5181` fará parte
+da URL. A porta `5180` permanece reservada para o serviço já existente.
 
 O Compose de produção deverá usar `image: calcula-salario:${CALCULA_SALARIO_IMAGE_TAG}`
 e não `build:` durante a troca. A adaptação do Compose atual para esse contrato
@@ -394,14 +412,13 @@ responsáveis, não inferidos pela automação.
 Os pontos abaixo ainda precisam ser confirmados durante a preparação para
 executar a governança de produção sem suposições arriscadas:
 
-1. usuário e porta SSH, chave individual autorizada e política de acesso;
-2. resolução DNS de `centrasa.corp` e disponibilidade da porta `5181`;
-3. capacidade de disco para imagens, PostgreSQL, logs e retenção proposta;
-4. proprietários funcional e técnico, substituto e aprovadores de produção;
-5. janela de mudança e canal de comunicação de incidentes;
-6. armazenamento externo e responsável pela custódia das chaves de backup;
-7. ambiente disponível para restore drill e simulações de falha;
-8. plano para aplicar a formatação Ruff aos 28 arquivos preexistentes sem misturar a mudança mecânica com alterações funcionais.
+1. correção do DNS interno de `centrasa.corp` para `192.168.100.15`;
+2. sessão administrativa com `sudo` para inventariar Docker/Portainer e executar o bootstrap;
+3. proprietários funcional e técnico, substituto e aprovadores de produção;
+4. janela de mudança e canal de comunicação de incidentes;
+5. armazenamento externo e responsável pela custódia das chaves de backup;
+6. ambiente disponível para restore drill e simulações de falha;
+7. plano para aplicar a formatação Ruff aos 28 arquivos preexistentes sem misturar a mudança mecânica com alterações funcionais.
 
 Até essas respostas existirem, é possível evoluir e testar CI e scripts em
 ambiente isolado, mas não instalar runner ou sudoers nem executar deploy de
