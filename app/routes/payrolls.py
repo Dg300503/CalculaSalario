@@ -17,7 +17,13 @@ from ..calculations import BusinessRuleError, apply_calculation
 from ..database import get_db
 from ..models import Employee, Payroll
 from ..security import ensure_role, flash, validate_csrf
-from ..utils import decimal_value, integer_value, optional_decimal, parse_date, parse_month
+from ..utils import (
+    decimal_value,
+    integer_value,
+    optional_decimal,
+    parse_date,
+    parse_month,
+)
 from ..web import add_audit, render
 
 router = APIRouter(prefix="/folhas", tags=["Folhas de pagamento"])
@@ -44,19 +50,29 @@ def _apply_form(payroll: Payroll, form) -> None:
     payroll.saturday_minutes = integer_value(form.get("saturday_minutes"))
     payroll.sunday_hours = decimal_value(form.get("sunday_hours"))
     payroll.sunday_minutes = integer_value(form.get("sunday_minutes"))
-    payroll.transport_discount_override = optional_decimal(form.get("transport_discount_override"))
-    payroll.food_basket_discount_override = optional_decimal(form.get("food_basket_discount_override"))
-    payroll.health_plan_discount_override = optional_decimal(form.get("health_plan_discount_override"))
+    payroll.transport_discount_override = optional_decimal(
+        form.get("transport_discount_override")
+    )
+    payroll.food_basket_discount_override = optional_decimal(
+        form.get("food_basket_discount_override")
+    )
+    payroll.health_plan_discount_override = optional_decimal(
+        form.get("health_plan_discount_override")
+    )
     payroll.other_discounts = decimal_value(form.get("other_discounts"))
     payroll.advance = decimal_value(form.get("advance"))
     payroll.notes = str(form.get("notes", "")).strip() or None
 
 
 def _employees(db: Session):
-    return db.scalars(select(Employee).where(Employee.active.is_(True)).order_by(Employee.name)).all()
+    return db.scalars(
+        select(Employee).where(Employee.active.is_(True)).order_by(Employee.name)
+    ).all()
 
 
-def _payroll_query(employee_id: int | None = None, competence: date | None = None, status: str = ""):
+def _payroll_query(
+    employee_id: int | None = None, competence: date | None = None, status: str = ""
+):
     stmt = select(Payroll).options(joinedload(Payroll.employee))
     if employee_id:
         stmt = stmt.where(Payroll.employee_id == employee_id)
@@ -64,7 +80,9 @@ def _payroll_query(employee_id: int | None = None, competence: date | None = Non
         stmt = stmt.where(Payroll.competence == competence)
     if status in {"draft", "closed"}:
         stmt = stmt.where(Payroll.status == status)
-    return stmt.order_by(Payroll.competence.desc(), Payroll.employee_name_snapshot, Payroll.id)
+    return stmt.order_by(
+        Payroll.competence.desc(), Payroll.employee_name_snapshot, Payroll.id
+    )
 
 
 @router.get("")
@@ -81,8 +99,12 @@ def list_payrolls(
             competence_date = parse_month(competence)
         except ValueError:
             flash(request, "Competência de filtro inválida.", "error")
-    payrolls = db.scalars(_payroll_query(employee_id, competence_date, status)).unique().all()
-    total = sum((item.payment_amount or Decimal("0") for item in payrolls), Decimal("0"))
+    payrolls = (
+        db.scalars(_payroll_query(employee_id, competence_date, status)).unique().all()
+    )
+    total = sum(
+        (item.payment_amount or Decimal("0") for item in payrolls), Decimal("0")
+    )
     return render(
         request,
         "payrolls/list.html",
@@ -101,7 +123,9 @@ def list_payrolls(
 @router.get("/nova")
 def new_payroll_page(request: Request, db: Session = Depends(get_db)):
     ensure_role(request, "admin", "operator")
-    latest_competence = db.scalar(select(Payroll.competence).order_by(Payroll.competence.desc()).limit(1))
+    latest_competence = db.scalar(
+        select(Payroll.competence).order_by(Payroll.competence.desc()).limit(1)
+    )
     competence = latest_competence or date(date.today().year, date.today().month, 1)
     payroll = Payroll(
         competence=competence,
@@ -116,7 +140,12 @@ def new_payroll_page(request: Request, db: Session = Depends(get_db)):
     return render(
         request,
         "payrolls/form.html",
-        {"section": "payrolls", "payroll": payroll, "employees": _employees(db), "mode": "create"},
+        {
+            "section": "payrolls",
+            "payroll": payroll,
+            "employees": _employees(db),
+            "mode": "create",
+        },
     )
 
 
@@ -131,7 +160,15 @@ async def create_payroll(request: Request, db: Session = Depends(get_db)):
         db.add(payroll)
         db.flush()
         apply_calculation(db, payroll)
-        add_audit(db, request, "create", "payroll", payroll.id, employee_id=payroll.employee_id, competence=payroll.competence)
+        add_audit(
+            db,
+            request,
+            "create",
+            "payroll",
+            payroll.id,
+            employee_id=payroll.employee_id,
+            competence=payroll.competence,
+        )
         db.commit()
     except (ValueError, BusinessRuleError, IntegrityError) as exc:
         db.rollback()
@@ -143,7 +180,13 @@ async def create_payroll(request: Request, db: Session = Depends(get_db)):
         return render(
             request,
             "payrolls/form.html",
-            {"section": "payrolls", "payroll": payroll, "employees": _employees(db), "mode": "create", "form_data": dict(form)},
+            {
+                "section": "payrolls",
+                "payroll": payroll,
+                "employees": _employees(db),
+                "mode": "create",
+                "form_data": dict(form),
+            },
             status_code=422,
         )
     flash(request, "Folha criada e calculada.", "success")
@@ -173,7 +216,9 @@ def _get_payroll(db: Session, payroll_id: int) -> Payroll:
 @router.get("/{payroll_id}")
 def payroll_detail(payroll_id: int, request: Request, db: Session = Depends(get_db)):
     payroll = _get_payroll(db, payroll_id)
-    return render(request, "payrolls/detail.html", {"section": "payrolls", "payroll": payroll})
+    return render(
+        request, "payrolls/detail.html", {"section": "payrolls", "payroll": payroll}
+    )
 
 
 @router.get("/{payroll_id}/editar")
@@ -186,12 +231,19 @@ def edit_payroll_page(payroll_id: int, request: Request, db: Session = Depends(g
     return render(
         request,
         "payrolls/form.html",
-        {"section": "payrolls", "payroll": payroll, "employees": _employees(db), "mode": "edit"},
+        {
+            "section": "payrolls",
+            "payroll": payroll,
+            "employees": _employees(db),
+            "mode": "edit",
+        },
     )
 
 
 @router.post("/{payroll_id}/editar")
-async def edit_payroll(payroll_id: int, request: Request, db: Session = Depends(get_db)):
+async def edit_payroll(
+    payroll_id: int, request: Request, db: Session = Depends(get_db)
+):
     ensure_role(request, "admin", "operator")
     payroll = db.get(Payroll, payroll_id)
     if not payroll:
@@ -203,16 +255,34 @@ async def edit_payroll(payroll_id: int, request: Request, db: Session = Depends(
     try:
         _apply_form(payroll, form)
         apply_calculation(db, payroll)
-        add_audit(db, request, "update", "payroll", payroll.id, employee_id=payroll.employee_id, competence=payroll.competence)
+        add_audit(
+            db,
+            request,
+            "update",
+            "payroll",
+            payroll.id,
+            employee_id=payroll.employee_id,
+            competence=payroll.competence,
+        )
         db.commit()
     except (ValueError, BusinessRuleError, IntegrityError) as exc:
         db.rollback()
-        message = "Já existe uma folha para este funcionário e competência." if isinstance(exc, IntegrityError) else str(exc)
+        message = (
+            "Já existe uma folha para este funcionário e competência."
+            if isinstance(exc, IntegrityError)
+            else str(exc)
+        )
         flash(request, message, "error")
         return render(
             request,
             "payrolls/form.html",
-            {"section": "payrolls", "payroll": payroll, "employees": _employees(db), "mode": "edit", "form_data": dict(form)},
+            {
+                "section": "payrolls",
+                "payroll": payroll,
+                "employees": _employees(db),
+                "mode": "edit",
+                "form_data": dict(form),
+            },
             status_code=422,
         )
     flash(request, "Folha atualizada e recalculada.", "success")
@@ -220,7 +290,9 @@ async def edit_payroll(payroll_id: int, request: Request, db: Session = Depends(
 
 
 @router.post("/{payroll_id}/recalcular")
-async def recalculate_payroll(payroll_id: int, request: Request, db: Session = Depends(get_db)):
+async def recalculate_payroll(
+    payroll_id: int, request: Request, db: Session = Depends(get_db)
+):
     ensure_role(request, "admin", "operator")
     form = await request.form()
     validate_csrf(request, form.get("csrf_token"))
@@ -239,7 +311,9 @@ async def recalculate_payroll(payroll_id: int, request: Request, db: Session = D
 
 
 @router.post("/{payroll_id}/fechar")
-async def close_payroll(payroll_id: int, request: Request, db: Session = Depends(get_db)):
+async def close_payroll(
+    payroll_id: int, request: Request, db: Session = Depends(get_db)
+):
     ensure_role(request, "admin", "operator")
     form = await request.form()
     validate_csrf(request, form.get("csrf_token"))
@@ -254,7 +328,11 @@ async def close_payroll(payroll_id: int, request: Request, db: Session = Depends
         payroll.status = "closed"
         add_audit(db, request, "close", "payroll", payroll.id)
         db.commit()
-        flash(request, "Folha fechada. Os valores calculados ficaram preservados.", "success")
+        flash(
+            request,
+            "Folha fechada. Os valores calculados ficaram preservados.",
+            "success",
+        )
     except BusinessRuleError as exc:
         db.rollback()
         flash(request, str(exc), "error")
@@ -262,7 +340,9 @@ async def close_payroll(payroll_id: int, request: Request, db: Session = Depends
 
 
 @router.post("/{payroll_id}/reabrir")
-async def reopen_payroll(payroll_id: int, request: Request, db: Session = Depends(get_db)):
+async def reopen_payroll(
+    payroll_id: int, request: Request, db: Session = Depends(get_db)
+):
     ensure_role(request, "admin")
     form = await request.form()
     validate_csrf(request, form.get("csrf_token"))
@@ -277,7 +357,9 @@ async def reopen_payroll(payroll_id: int, request: Request, db: Session = Depend
 
 
 @router.post("/{payroll_id}/excluir")
-async def delete_payroll(payroll_id: int, request: Request, db: Session = Depends(get_db)):
+async def delete_payroll(
+    payroll_id: int, request: Request, db: Session = Depends(get_db)
+):
     ensure_role(request, "admin", "operator")
     form = await request.form()
     validate_csrf(request, form.get("csrf_token"))
@@ -285,9 +367,19 @@ async def delete_payroll(payroll_id: int, request: Request, db: Session = Depend
     if not payroll:
         raise HTTPException(404)
     if payroll.status == "closed" and request.state.user.role != "admin":
-        raise HTTPException(403, detail="Somente administradores podem excluir folhas fechadas.")
+        raise HTTPException(
+            403, detail="Somente administradores podem excluir folhas fechadas."
+        )
     db.delete(payroll)
-    add_audit(db, request, "delete", "payroll", payroll_id, employee_id=payroll.employee_id, competence=payroll.competence)
+    add_audit(
+        db,
+        request,
+        "delete",
+        "payroll",
+        payroll_id,
+        employee_id=payroll.employee_id,
+        competence=payroll.competence,
+    )
     db.commit()
     flash(request, "Folha excluída.", "success")
     return RedirectResponse("/folhas", status_code=303)
@@ -302,26 +394,57 @@ def export_xlsx(
     db: Session = Depends(get_db),
 ):
     competence_date = parse_month(competence) if competence else None
-    payrolls = db.scalars(_payroll_query(employee_id, competence_date, status)).unique().all()
+    payrolls = (
+        db.scalars(_payroll_query(employee_id, competence_date, status)).unique().all()
+    )
 
     wb = Workbook()
     ws = wb.active
     ws.title = "Folha de Pagamentos"
     headers = [
-        "Funcionário", "Competência", "Data pagamento", "HR Comum", "Minutos Comum", "HE COMUM",
-        "HR Sábado", "Minutos Sábado", "HE SÁBADO", "HR Domingo", "Minutos Domingo", "HE DOMINGO",
-        "Salário Bruto", "Salário Bruto c/ HE", "Desconto Transporte", "FAIXA IRRF", "Parcela deduzida",
-        "Desconto IRRF", "FAIXA INSS", "Desconto INSS", "Cesta Básica", "Plano de Saúde", "Outros Descontos",
-        "VALOR HE 60", "VALOR HE 65", "VALOR HE 85", "VALOR HE COMUM", "VALOR HE SÁBADO",
-        "VALOR HE DOMINGO", "TOTAL HE", "Salário C/ Desconto INSS", "Salário Com Descontos",
-        "Adiantamento", "Pagamento",
+        "Funcionário",
+        "Competência",
+        "Data pagamento",
+        "HR Comum",
+        "Minutos Comum",
+        "HE COMUM",
+        "HR Sábado",
+        "Minutos Sábado",
+        "HE SÁBADO",
+        "HR Domingo",
+        "Minutos Domingo",
+        "HE DOMINGO",
+        "Salário Bruto",
+        "Salário Bruto c/ HE",
+        "Desconto Transporte",
+        "FAIXA IRRF",
+        "Parcela deduzida",
+        "Desconto IRRF",
+        "FAIXA INSS",
+        "Desconto INSS",
+        "Cesta Básica",
+        "Plano de Saúde",
+        "Outros Descontos",
+        "VALOR HE 60",
+        "VALOR HE 65",
+        "VALOR HE 85",
+        "VALOR HE COMUM",
+        "VALOR HE SÁBADO",
+        "VALOR HE DOMINGO",
+        "TOTAL HE",
+        "Salário C/ Desconto INSS",
+        "Salário Com Descontos",
+        "Adiantamento",
+        "Pagamento",
     ]
     header_fill = PatternFill("solid", fgColor="1F4E78")
     for col, title in enumerate(headers, 1):
         cell = ws.cell(1, col, title)
         cell.fill = header_fill
         cell.font = Font(color="FFFFFF", bold=True)
-        cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        cell.alignment = Alignment(
+            horizontal="center", vertical="center", wrap_text=True
+        )
     currency_columns = set(range(13, 35)) - {16, 19}
     percent_columns = {16, 19}
     for row_index, item in enumerate(payrolls, 2):
@@ -366,7 +489,7 @@ def export_xlsx(
                 value = float(value)
             cell = ws.cell(row_index, col_index, value)
             if col_index in currency_columns:
-                cell.number_format = 'R$ #,##0.00;[Red](R$ #,##0.00);-'
+                cell.number_format = "R$ #,##0.00;[Red](R$ #,##0.00);-"
             elif col_index in percent_columns:
                 cell.number_format = "0.00%"
             elif col_index == 2:
@@ -379,20 +502,34 @@ def export_xlsx(
     ws.auto_filter.ref = f"A1:AH{max(1, len(payrolls) + 1)}"
     ws.row_dimensions[1].height = 42
     for index, title in enumerate(headers, 1):
-        ws.column_dimensions[get_column_letter(index)].width = max(12, min(24, len(title) + 3))
+        ws.column_dimensions[get_column_letter(index)].width = max(
+            12, min(24, len(title) + 3)
+        )
 
     refs = wb.create_sheet("Referências")
-    refs.append(["Registro", "INSS", "IRRF", "Redução IRRF", "Parâmetros", "Regra HE", "Calendário DSR"])
+    refs.append(
+        [
+            "Registro",
+            "INSS",
+            "IRRF",
+            "Redução IRRF",
+            "Parâmetros",
+            "Regra HE",
+            "Calendário DSR",
+        ]
+    )
     for item in payrolls:
-        refs.append([
-            item.id,
-            item.inss_table_id,
-            item.irrf_table_id,
-            item.irrf_reduction_table_id,
-            item.tax_parameter_set_id,
-            item.overtime_rule_id,
-            item.dsr_calendar_id,
-        ])
+        refs.append(
+            [
+                item.id,
+                item.inss_table_id,
+                item.irrf_table_id,
+                item.irrf_reduction_table_id,
+                item.tax_parameter_set_id,
+                item.overtime_rule_id,
+                item.dsr_calendar_id,
+            ]
+        )
 
     output = BytesIO()
     wb.save(output)

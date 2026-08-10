@@ -26,8 +26,12 @@ from .models import (
 from .security import hash_password
 
 URL_INSS = "https://www.gov.br/inss/pt-br/direitos-e-deveres/inscricao-e-contribuicao/tabela-de-contribuicao-mensal"
-URL_IRRF = "https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas/2026"
-URL_REDUCTION = "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/lei/l15270.htm"
+URL_IRRF = (
+    "https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas/2026"
+)
+URL_REDUCTION = (
+    "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/lei/l15270.htm"
+)
 
 
 def _env_bool(name: str, default: bool = True) -> bool:
@@ -91,10 +95,34 @@ def seed_database(session: Session) -> None:
         source_url=URL_INSS,
         notes="Tabela progressiva para empregado, empregado doméstico e trabalhador avulso.",
         brackets=[
-            InssBracket(position=1, min_value=0, max_value=Decimal("1621.00"), rate=Decimal("0.075"), max_contribution=Decimal("121.58")),
-            InssBracket(position=2, min_value=Decimal("1621.01"), max_value=Decimal("2902.84"), rate=Decimal("0.09"), max_contribution=Decimal("236.94")),
-            InssBracket(position=3, min_value=Decimal("2902.85"), max_value=Decimal("4354.27"), rate=Decimal("0.12"), max_contribution=Decimal("411.11")),
-            InssBracket(position=4, min_value=Decimal("4354.28"), max_value=Decimal("8475.55"), rate=Decimal("0.14"), max_contribution=Decimal("988.09")),
+            InssBracket(
+                position=1,
+                min_value=0,
+                max_value=Decimal("1621.00"),
+                rate=Decimal("0.075"),
+                max_contribution=Decimal("121.58"),
+            ),
+            InssBracket(
+                position=2,
+                min_value=Decimal("1621.01"),
+                max_value=Decimal("2902.84"),
+                rate=Decimal("0.09"),
+                max_contribution=Decimal("236.94"),
+            ),
+            InssBracket(
+                position=3,
+                min_value=Decimal("2902.85"),
+                max_value=Decimal("4354.27"),
+                rate=Decimal("0.12"),
+                max_contribution=Decimal("411.11"),
+            ),
+            InssBracket(
+                position=4,
+                min_value=Decimal("4354.28"),
+                max_value=Decimal("8475.55"),
+                rate=Decimal("0.14"),
+                max_contribution=Decimal("988.09"),
+            ),
         ],
     )
     session.add(inss)
@@ -104,11 +132,41 @@ def seed_database(session: Session) -> None:
         valid_from=date(2026, 1, 1),
         source_url=URL_IRRF,
         brackets=[
-            IrrfBracket(position=1, min_value=0, max_value=Decimal("2428.80"), rate=0, deduction=0),
-            IrrfBracket(position=2, min_value=Decimal("2428.81"), max_value=Decimal("2826.65"), rate=Decimal("0.075"), deduction=Decimal("182.16")),
-            IrrfBracket(position=3, min_value=Decimal("2826.66"), max_value=Decimal("3751.05"), rate=Decimal("0.15"), deduction=Decimal("394.16")),
-            IrrfBracket(position=4, min_value=Decimal("3751.06"), max_value=Decimal("4664.68"), rate=Decimal("0.225"), deduction=Decimal("675.49")),
-            IrrfBracket(position=5, min_value=Decimal("4664.69"), max_value=None, rate=Decimal("0.275"), deduction=Decimal("908.73")),
+            IrrfBracket(
+                position=1,
+                min_value=0,
+                max_value=Decimal("2428.80"),
+                rate=0,
+                deduction=0,
+            ),
+            IrrfBracket(
+                position=2,
+                min_value=Decimal("2428.81"),
+                max_value=Decimal("2826.65"),
+                rate=Decimal("0.075"),
+                deduction=Decimal("182.16"),
+            ),
+            IrrfBracket(
+                position=3,
+                min_value=Decimal("2826.66"),
+                max_value=Decimal("3751.05"),
+                rate=Decimal("0.15"),
+                deduction=Decimal("394.16"),
+            ),
+            IrrfBracket(
+                position=4,
+                min_value=Decimal("3751.06"),
+                max_value=Decimal("4664.68"),
+                rate=Decimal("0.225"),
+                deduction=Decimal("675.49"),
+            ),
+            IrrfBracket(
+                position=5,
+                min_value=Decimal("4664.69"),
+                max_value=None,
+                rate=Decimal("0.275"),
+                deduction=Decimal("908.73"),
+            ),
         ],
     )
     session.add(irrf)

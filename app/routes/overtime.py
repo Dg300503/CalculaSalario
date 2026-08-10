@@ -48,15 +48,23 @@ def _apply(rule: OvertimeRule, form) -> None:
 
 @router.get("")
 def list_rules(request: Request, db: Session = Depends(get_db)):
-    rules = db.scalars(select(OvertimeRule).order_by(OvertimeRule.valid_from.desc())).all()
-    return render(request, "overtime/list.html", {"section": "overtime", "rules": rules})
+    rules = db.scalars(
+        select(OvertimeRule).order_by(OvertimeRule.valid_from.desc())
+    ).all()
+    return render(
+        request, "overtime/list.html", {"section": "overtime", "rules": rules}
+    )
 
 
 @router.get("/nova")
 def new_rule_page(request: Request):
     ensure_role(request, "admin", "operator")
     rule = OvertimeRule(active=True, common_tier1_limit=20, common_tier2_limit=20)
-    return render(request, "overtime/form.html", {"section": "overtime", "rule": rule, "mode": "create"})
+    return render(
+        request,
+        "overtime/form.html",
+        {"section": "overtime", "rule": rule, "mode": "create"},
+    )
 
 
 @router.post("/nova")
@@ -73,9 +81,23 @@ async def create_rule(request: Request, db: Session = Depends(get_db)):
         db.commit()
     except (ValueError, IntegrityError) as exc:
         db.rollback()
-        message = "Já existe uma regra com essa data inicial." if isinstance(exc, IntegrityError) else str(exc)
+        message = (
+            "Já existe uma regra com essa data inicial."
+            if isinstance(exc, IntegrityError)
+            else str(exc)
+        )
         flash(request, message, "error")
-        return render(request, "overtime/form.html", {"section": "overtime", "rule": rule, "mode": "create", "form_data": dict(form)}, status_code=422)
+        return render(
+            request,
+            "overtime/form.html",
+            {
+                "section": "overtime",
+                "rule": rule,
+                "mode": "create",
+                "form_data": dict(form),
+            },
+            status_code=422,
+        )
     flash(request, "Regra de horas extras cadastrada.", "success")
     return RedirectResponse("/regras-horas-extras", status_code=303)
 
@@ -87,9 +109,17 @@ def edit_rule_page(rule_id: int, request: Request, db: Session = Depends(get_db)
     if not rule:
         raise HTTPException(404)
     if is_used_by_closed_payroll(db, "overtime_rule_id", rule.id):
-        flash(request, "Esta regra foi usada por uma folha fechada. Crie uma nova versão com outra vigência.", "error")
+        flash(
+            request,
+            "Esta regra foi usada por uma folha fechada. Crie uma nova versão com outra vigência.",
+            "error",
+        )
         return RedirectResponse("/regras-horas-extras", status_code=303)
-    return render(request, "overtime/form.html", {"section": "overtime", "rule": rule, "mode": "edit"})
+    return render(
+        request,
+        "overtime/form.html",
+        {"section": "overtime", "rule": rule, "mode": "edit"},
+    )
 
 
 @router.post("/{rule_id}/editar")
@@ -107,9 +137,23 @@ async def edit_rule(rule_id: int, request: Request, db: Session = Depends(get_db
         db.commit()
     except (ValueError, IntegrityError) as exc:
         db.rollback()
-        message = "Já existe uma regra com essa data inicial." if isinstance(exc, IntegrityError) else str(exc)
+        message = (
+            "Já existe uma regra com essa data inicial."
+            if isinstance(exc, IntegrityError)
+            else str(exc)
+        )
         flash(request, message, "error")
-        return render(request, "overtime/form.html", {"section": "overtime", "rule": rule, "mode": "edit", "form_data": dict(form)}, status_code=422)
+        return render(
+            request,
+            "overtime/form.html",
+            {
+                "section": "overtime",
+                "rule": rule,
+                "mode": "edit",
+                "form_data": dict(form),
+            },
+            status_code=422,
+        )
     flash(request, "Regra de horas extras atualizada.", "success")
     return RedirectResponse("/regras-horas-extras", status_code=303)
 
@@ -130,6 +174,10 @@ async def delete_rule(rule_id: int, request: Request, db: Session = Depends(get_
         flash(request, "Regra excluída.", "success")
     except (IntegrityError, ValueError) as exc:
         db.rollback()
-        message = str(exc) if isinstance(exc, ValueError) else "A regra está vinculada a folhas calculadas e não pode ser excluída."
+        message = (
+            str(exc)
+            if isinstance(exc, ValueError)
+            else "A regra está vinculada a folhas calculadas e não pode ser excluída."
+        )
         flash(request, message, "error")
     return RedirectResponse("/regras-horas-extras", status_code=303)

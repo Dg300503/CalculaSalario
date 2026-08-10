@@ -46,7 +46,15 @@ def list_users(request: Request, db: Session = Depends(get_db)):
 @router.get("/novo")
 def new_user_page(request: Request):
     ensure_role(request, "admin")
-    return render(request, "users/form.html", {"section": "users", "user_item": User(active=True, role="operator"), "mode": "create"})
+    return render(
+        request,
+        "users/form.html",
+        {
+            "section": "users",
+            "user_item": User(active=True, role="operator"),
+            "mode": "create",
+        },
+    )
 
 
 @router.post("/novo")
@@ -59,13 +67,35 @@ async def create_user(request: Request, db: Session = Depends(get_db)):
         _apply_user(item, form, require_password=True)
         db.add(item)
         db.flush()
-        add_audit(db, request, "create", "user", item.id, username=item.username, role=item.role)
+        add_audit(
+            db,
+            request,
+            "create",
+            "user",
+            item.id,
+            username=item.username,
+            role=item.role,
+        )
         db.commit()
     except (ValueError, IntegrityError) as exc:
         db.rollback()
-        message = "Este nome de usuário já está em uso." if isinstance(exc, IntegrityError) else str(exc)
+        message = (
+            "Este nome de usuário já está em uso."
+            if isinstance(exc, IntegrityError)
+            else str(exc)
+        )
         flash(request, message, "error")
-        return render(request, "users/form.html", {"section": "users", "user_item": item, "mode": "create", "form_data": dict(form)}, status_code=422)
+        return render(
+            request,
+            "users/form.html",
+            {
+                "section": "users",
+                "user_item": item,
+                "mode": "create",
+                "form_data": dict(form),
+            },
+            status_code=422,
+        )
     flash(request, "Usuário cadastrado.", "success")
     return RedirectResponse("/usuarios", status_code=303)
 
@@ -76,7 +106,11 @@ def edit_user_page(user_id: int, request: Request, db: Session = Depends(get_db)
     item = db.get(User, user_id)
     if item is None:
         raise HTTPException(404)
-    return render(request, "users/form.html", {"section": "users", "user_item": item, "mode": "edit"})
+    return render(
+        request,
+        "users/form.html",
+        {"section": "users", "user_item": item, "mode": "edit"},
+    )
 
 
 @router.post("/{user_id}/editar")
@@ -93,22 +127,51 @@ async def edit_user(user_id: int, request: Request, db: Session = Depends(get_db
         if request.state.user.id == item.id and not item.active:
             raise ValueError("Você não pode inativar o próprio usuário.")
         if was_active_admin and (item.role != "admin" or not item.active):
-            other_active_admins = db.scalar(
-                select(func.count()).select_from(User).where(
-                    User.id != item.id,
-                    User.role == "admin",
-                    User.active.is_(True),
+            other_active_admins = (
+                db.scalar(
+                    select(func.count())
+                    .select_from(User)
+                    .where(
+                        User.id != item.id,
+                        User.role == "admin",
+                        User.active.is_(True),
+                    )
                 )
-            ) or 0
+                or 0
+            )
             if other_active_admins == 0:
-                raise ValueError("O último administrador ativo não pode ser rebaixado ou inativado.")
-        add_audit(db, request, "update", "user", item.id, username=item.username, role=item.role)
+                raise ValueError(
+                    "O último administrador ativo não pode ser rebaixado ou inativado."
+                )
+        add_audit(
+            db,
+            request,
+            "update",
+            "user",
+            item.id,
+            username=item.username,
+            role=item.role,
+        )
         db.commit()
     except (ValueError, IntegrityError) as exc:
         db.rollback()
-        message = "Este nome de usuário já está em uso." if isinstance(exc, IntegrityError) else str(exc)
+        message = (
+            "Este nome de usuário já está em uso."
+            if isinstance(exc, IntegrityError)
+            else str(exc)
+        )
         flash(request, message, "error")
-        return render(request, "users/form.html", {"section": "users", "user_item": item, "mode": "edit", "form_data": dict(form)}, status_code=422)
+        return render(
+            request,
+            "users/form.html",
+            {
+                "section": "users",
+                "user_item": item,
+                "mode": "edit",
+                "form_data": dict(form),
+            },
+            status_code=422,
+        )
     flash(request, "Usuário atualizado.", "success")
     return RedirectResponse("/usuarios", status_code=303)
 
@@ -125,9 +188,18 @@ async def delete_user(user_id: int, request: Request, db: Session = Depends(get_
         flash(request, "Você não pode excluir o próprio usuário.", "error")
         return RedirectResponse("/usuarios", status_code=303)
     if item.role == "admin" and item.active:
-        active_admins = db.scalar(select(func.count()).select_from(User).where(User.role == "admin", User.active.is_(True))) or 0
+        active_admins = (
+            db.scalar(
+                select(func.count())
+                .select_from(User)
+                .where(User.role == "admin", User.active.is_(True))
+            )
+            or 0
+        )
         if active_admins <= 1:
-            flash(request, "O último administrador ativo não pode ser excluído.", "error")
+            flash(
+                request, "O último administrador ativo não pode ser excluído.", "error"
+            )
             return RedirectResponse("/usuarios", status_code=303)
     username = item.username
     db.delete(item)
@@ -168,7 +240,9 @@ async def change_password(request: Request, db: Session = Depends(get_db)):
 
 
 @account_router.get("/auditoria")
-def audit_log(request: Request, entity: str = "", action: str = "", db: Session = Depends(get_db)):
+def audit_log(
+    request: Request, entity: str = "", action: str = "", db: Session = Depends(get_db)
+):
     ensure_role(request, "admin")
     stmt = select(AuditLog).options(joinedload(AuditLog.user))
     if entity:
@@ -176,4 +250,13 @@ def audit_log(request: Request, entity: str = "", action: str = "", db: Session 
     if action:
         stmt = stmt.where(AuditLog.action == action)
     entries = db.scalars(stmt.order_by(AuditLog.created_at.desc()).limit(500)).all()
-    return render(request, "audit/list.html", {"section": "audit", "entries": entries, "filter_entity": entity, "filter_action": action})
+    return render(
+        request,
+        "audit/list.html",
+        {
+            "section": "audit",
+            "entries": entries,
+            "filter_entity": entity,
+            "filter_action": action,
+        },
+    )

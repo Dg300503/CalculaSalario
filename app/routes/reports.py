@@ -16,8 +16,14 @@ router = APIRouter(prefix="/relatorios", tags=["Relatórios"])
 
 
 @router.get("/folha.xlsx")
-def export_payrolls(request: Request, competence: str | None = None, db: Session = Depends(get_db)):
-    stmt = select(Payroll).options(joinedload(Payroll.employee)).order_by(Payroll.competence, Payroll.id)
+def export_payrolls(
+    request: Request, competence: str | None = None, db: Session = Depends(get_db)
+):
+    stmt = (
+        select(Payroll)
+        .options(joinedload(Payroll.employee))
+        .order_by(Payroll.competence, Payroll.id)
+    )
     filename = "folha_pagamentos.xlsx"
     if competence:
         try:
@@ -38,7 +44,9 @@ def export_payrolls(request: Request, competence: str | None = None, db: Session
 @router.get("/folha/{payroll_id}/espelho.xlsx")
 def export_statement(payroll_id: int, request: Request, db: Session = Depends(get_db)):
     item = db.scalar(
-        select(Payroll).options(joinedload(Payroll.employee)).where(Payroll.id == payroll_id)
+        select(Payroll)
+        .options(joinedload(Payroll.employee))
+        .where(Payroll.id == payroll_id)
     )
     if item is None:
         raise HTTPException(404)

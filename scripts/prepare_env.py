@@ -44,12 +44,18 @@ FORWARDED_ALLOW_IPS=*
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Gera um .env seguro para o Docker Compose.")
-    parser.add_argument("--force", action="store_true", help="Sobrescreve um .env existente.")
+    parser = argparse.ArgumentParser(
+        description="Gera um .env seguro para o Docker Compose."
+    )
+    parser.add_argument(
+        "--force", action="store_true", help="Sobrescreve um .env existente."
+    )
     args = parser.parse_args()
 
     if DESTINATION.exists() and not args.force:
-        raise SystemExit(f"{DESTINATION} já existe. Use --force apenas se quiser substituí-lo.")
+        raise SystemExit(
+            f"{DESTINATION} já existe. Use --force apenas se quiser substituí-lo."
+        )
 
     content, admin_password = build_content()
     DESTINATION.write_text(content, encoding="utf-8", newline="\n")

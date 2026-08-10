@@ -15,7 +15,19 @@ from starlette.middleware.sessions import SessionMiddleware
 from . import __version__
 from .database import SessionLocal, init_db
 from .models import User
-from .routes import api, auth, dashboard, dsr, employees, overtime, parameters, payrolls, reports, tax, users
+from .routes import (
+    api,
+    auth,
+    dashboard,
+    dsr,
+    employees,
+    overtime,
+    parameters,
+    payrolls,
+    reports,
+    tax,
+    users,
+)
 from .seed import seed_database
 from .web import render
 
@@ -79,7 +91,9 @@ async def authentication_middleware(request: Request, call_next):
         return RedirectResponse(f"/login?next={path}", status_code=303)
 
     with SessionLocal() as db:
-        user = db.scalars(select(User).where(User.id == user_id, User.active.is_(True))).first()
+        user = db.scalars(
+            select(User).where(User.id == user_id, User.active.is_(True))
+        ).first()
         if not user:
             request.session.clear()
             if path.startswith("/api/"):

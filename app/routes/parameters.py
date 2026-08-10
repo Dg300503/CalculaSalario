@@ -35,14 +35,26 @@ def _apply(obj: TaxParameterSet, form) -> None:
 
 @router.get("")
 def list_parameters(request: Request, db: Session = Depends(get_db)):
-    items = db.scalars(select(TaxParameterSet).order_by(TaxParameterSet.valid_from.desc())).all()
-    return render(request, "parameters/list.html", {"section": "tax_parameters", "items": items})
+    items = db.scalars(
+        select(TaxParameterSet).order_by(TaxParameterSet.valid_from.desc())
+    ).all()
+    return render(
+        request, "parameters/list.html", {"section": "tax_parameters", "items": items}
+    )
 
 
 @router.get("/novo")
 def new_page(request: Request):
     ensure_role(request, "admin", "operator")
-    return render(request, "parameters/form.html", {"section": "tax_parameters", "item": TaxParameterSet(active=True), "mode": "create"})
+    return render(
+        request,
+        "parameters/form.html",
+        {
+            "section": "tax_parameters",
+            "item": TaxParameterSet(active=True),
+            "mode": "create",
+        },
+    )
 
 
 @router.post("/novo")
@@ -59,9 +71,23 @@ async def create(request: Request, db: Session = Depends(get_db)):
         db.commit()
     except (ValueError, IntegrityError) as exc:
         db.rollback()
-        message = "Já existe um conjunto com essa data inicial." if isinstance(exc, IntegrityError) else str(exc)
+        message = (
+            "Já existe um conjunto com essa data inicial."
+            if isinstance(exc, IntegrityError)
+            else str(exc)
+        )
         flash(request, message, "error")
-        return render(request, "parameters/form.html", {"section": "tax_parameters", "item": item, "mode": "create", "form_data": dict(form)}, status_code=422)
+        return render(
+            request,
+            "parameters/form.html",
+            {
+                "section": "tax_parameters",
+                "item": item,
+                "mode": "create",
+                "form_data": dict(form),
+            },
+            status_code=422,
+        )
     flash(request, "Parâmetros cadastrados.", "success")
     return RedirectResponse("/tabelas/parametros-irrf", status_code=303)
 
@@ -73,9 +99,17 @@ def edit_page(item_id: int, request: Request, db: Session = Depends(get_db)):
     if not item:
         raise HTTPException(404)
     if is_used_by_closed_payroll(db, "tax_parameter_set_id", item.id):
-        flash(request, "Estes parâmetros foram usados por uma folha fechada. Crie um novo conjunto com outra vigência.", "error")
+        flash(
+            request,
+            "Estes parâmetros foram usados por uma folha fechada. Crie um novo conjunto com outra vigência.",
+            "error",
+        )
         return RedirectResponse("/tabelas/parametros-irrf", status_code=303)
-    return render(request, "parameters/form.html", {"section": "tax_parameters", "item": item, "mode": "edit"})
+    return render(
+        request,
+        "parameters/form.html",
+        {"section": "tax_parameters", "item": item, "mode": "edit"},
+    )
 
 
 @router.post("/{item_id}/editar")
@@ -93,9 +127,23 @@ async def edit(item_id: int, request: Request, db: Session = Depends(get_db)):
         db.commit()
     except (ValueError, IntegrityError) as exc:
         db.rollback()
-        message = "Já existe um conjunto com essa data inicial." if isinstance(exc, IntegrityError) else str(exc)
+        message = (
+            "Já existe um conjunto com essa data inicial."
+            if isinstance(exc, IntegrityError)
+            else str(exc)
+        )
         flash(request, message, "error")
-        return render(request, "parameters/form.html", {"section": "tax_parameters", "item": item, "mode": "edit", "form_data": dict(form)}, status_code=422)
+        return render(
+            request,
+            "parameters/form.html",
+            {
+                "section": "tax_parameters",
+                "item": item,
+                "mode": "edit",
+                "form_data": dict(form),
+            },
+            status_code=422,
+        )
     flash(request, "Parâmetros atualizados.", "success")
     return RedirectResponse("/tabelas/parametros-irrf", status_code=303)
 
@@ -116,6 +164,10 @@ async def delete(item_id: int, request: Request, db: Session = Depends(get_db)):
         flash(request, "Parâmetros excluídos.", "success")
     except (IntegrityError, ValueError) as exc:
         db.rollback()
-        message = str(exc) if isinstance(exc, ValueError) else "Os parâmetros estão vinculados a folhas calculadas e não podem ser excluídos."
+        message = (
+            str(exc)
+            if isinstance(exc, ValueError)
+            else "Os parâmetros estão vinculados a folhas calculadas e não podem ser excluídos."
+        )
         flash(request, message, "error")
     return RedirectResponse("/tabelas/parametros-irrf", status_code=303)

@@ -26,7 +26,9 @@ def compose(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
 
 def backup(output: Path | None) -> Path:
     BACKUP_DIR.mkdir(parents=True, exist_ok=True)
-    destination = output or BACKUP_DIR / f"folha_postgres_{datetime.now():%Y%m%d_%H%M%S}.backup"
+    destination = (
+        output or BACKUP_DIR / f"folha_postgres_{datetime.now():%Y%m%d_%H%M%S}.backup"
+    )
     destination = destination.expanduser().resolve()
     destination.parent.mkdir(parents=True, exist_ok=True)
 
@@ -74,14 +76,24 @@ def restore(source: Path) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Backup e restauração do PostgreSQL do Docker Compose.")
+    parser = argparse.ArgumentParser(
+        description="Backup e restauração do PostgreSQL do Docker Compose."
+    )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    backup_parser = subparsers.add_parser("backup", help="Cria um backup no formato custom do pg_dump.")
-    backup_parser.add_argument("--output", type=Path, help="Arquivo de destino opcional.")
+    backup_parser = subparsers.add_parser(
+        "backup", help="Cria um backup no formato custom do pg_dump."
+    )
+    backup_parser.add_argument(
+        "--output", type=Path, help="Arquivo de destino opcional."
+    )
 
-    restore_parser = subparsers.add_parser("restore", help="Restaura um backup e reinicia a aplicação.")
-    restore_parser.add_argument("source", type=Path, help="Arquivo .backup criado por este script.")
+    restore_parser = subparsers.add_parser(
+        "restore", help="Restaura um backup e reinicia a aplicação."
+    )
+    restore_parser.add_argument(
+        "source", type=Path, help="Arquivo .backup criado por este script."
+    )
     return parser
 
 

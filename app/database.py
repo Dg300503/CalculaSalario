@@ -66,7 +66,8 @@ def build_database_url(environment: Mapping[str, str] | None = None) -> URL:
         missing = [name for name, value in required.items() if not value]
         if missing:
             raise RuntimeError(
-                "Configuração PostgreSQL incompleta. Defina: " + ", ".join(sorted(missing))
+                "Configuração PostgreSQL incompleta. Defina: "
+                + ", ".join(sorted(missing))
             )
         port = _mapping_int(env, "DB_PORT", 5432)
         if port <= 0:
@@ -97,7 +98,9 @@ if IS_SQLITE:
     connect_args["check_same_thread"] = False
 else:
     connect_args["connect_timeout"] = _env_int("DB_CONNECT_TIMEOUT", 10, minimum=1)
-    connect_args["application_name"] = os.getenv("DB_APPLICATION_NAME", "calcula-salario")
+    connect_args["application_name"] = os.getenv(
+        "DB_APPLICATION_NAME", "calcula-salario"
+    )
     engine_options.update(
         pool_size=_env_int("DB_POOL_SIZE", 5, minimum=1),
         max_overflow=_env_int("DB_MAX_OVERFLOW", 10, minimum=0),
@@ -119,7 +122,9 @@ if IS_SQLITE:
         cursor.close()
 
 
-SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+SessionLocal = sessionmaker(
+    bind=engine, autoflush=False, autocommit=False, expire_on_commit=False
+)
 
 
 class Base(DeclarativeBase):

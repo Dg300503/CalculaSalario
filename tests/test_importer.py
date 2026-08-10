@@ -5,7 +5,12 @@ from datetime import date
 from openpyxl import Workbook
 
 from app.database import SessionLocal
-from scripts.importar_planilha import import_dsr, import_employees, import_overtime_rule, import_payrolls
+from scripts.importar_planilha import (
+    import_dsr,
+    import_employees,
+    import_overtime_rule,
+    import_payrolls,
+)
 
 
 def synthetic_workbook():
@@ -41,10 +46,49 @@ def synthetic_workbook():
         tables.cell(row, 17, value)
 
     rows = [
-        (5, "Funcionário sem salário", date(2026, 1, 1), date(2026, 2, 5), 16, 0, 11.5, 0, 9.5, 0, 181.16, 0),
-        (6, "Funcionário demonstração", date(2026, 1, 1), date(2026, 2, 5), 43.266, 0, 18.53, 0, 44.5, 0, 0, 2000),
+        (
+            5,
+            "Funcionário sem salário",
+            date(2026, 1, 1),
+            date(2026, 2, 5),
+            16,
+            0,
+            11.5,
+            0,
+            9.5,
+            0,
+            181.16,
+            0,
+        ),
+        (
+            6,
+            "Funcionário demonstração",
+            date(2026, 1, 1),
+            date(2026, 2, 5),
+            43.266,
+            0,
+            18.53,
+            0,
+            44.5,
+            0,
+            0,
+            2000,
+        ),
     ]
-    for row, name, competence, payment_date, common, common_minutes, saturday, saturday_minutes, sunday, sunday_minutes, other, advance in rows:
+    for (
+        row,
+        name,
+        competence,
+        payment_date,
+        common,
+        common_minutes,
+        saturday,
+        saturday_minutes,
+        sunday,
+        sunday_minutes,
+        other,
+        advance,
+    ) in rows:
         payroll.cell(row, 1, name)
         payroll.cell(row, 2, competence)
         payroll.cell(row, 3, payment_date)
@@ -73,4 +117,6 @@ def test_workbook_import_stops_before_support_tables(clean_database):
 
     assert created == 0
     assert updated == 1
-    assert errors == ["Linha 5 (Funcionário sem salário): salário de Funcionário sem salário não informado"]
+    assert errors == [
+        "Linha 5 (Funcionário sem salário): salário de Funcionário sem salário não informado"
+    ]

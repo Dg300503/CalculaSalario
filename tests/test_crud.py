@@ -25,8 +25,12 @@ from tests.test_web import login
 
 
 def post(client: TestClient, path: str, token: str, data: dict[str, str]):
-    response = client.post(path, data={"csrf_token": token, **data}, follow_redirects=False)
-    assert response.status_code == 303, f"{path}: {response.status_code} {response.text[:300]}"
+    response = client.post(
+        path, data={"csrf_token": token, **data}, follow_redirects=False
+    )
+    assert response.status_code == 303, (
+        f"{path}: {response.status_code} {response.text[:300]}"
+    )
     return response
 
 
@@ -38,17 +42,29 @@ def test_dsr_overtime_parameters_and_users_crud(clean_database):
             client,
             "/calendario-dsr/novo",
             token,
-            {"competence": "2026-02", "workdays": "20", "sundays_holidays": "4", "observation": "Inicial"},
+            {
+                "competence": "2026-02",
+                "workdays": "20",
+                "sundays_holidays": "4",
+                "observation": "Inicial",
+            },
         )
         with SessionLocal() as db:
-            dsr = db.scalar(select(DsrCalendar).where(DsrCalendar.competence == "2026-02-01"))
+            dsr = db.scalar(
+                select(DsrCalendar).where(DsrCalendar.competence == "2026-02-01")
+            )
             assert dsr is not None
             dsr_id = dsr.id
         post(
             client,
             f"/calendario-dsr/{dsr_id}/editar",
             token,
-            {"competence": "2026-02", "workdays": "19", "sundays_holidays": "5", "observation": "Revisado"},
+            {
+                "competence": "2026-02",
+                "workdays": "19",
+                "sundays_holidays": "5",
+                "observation": "Revisado",
+            },
         )
         with SessionLocal() as db:
             assert db.get(DsrCalendar, dsr_id).workdays == 19
@@ -72,7 +88,9 @@ def test_dsr_overtime_parameters_and_users_crud(clean_database):
         }
         post(client, "/regras-horas-extras/nova", token, overtime_data)
         with SessionLocal() as db:
-            rule = db.scalar(select(OvertimeRule).where(OvertimeRule.name == "Regra 2027"))
+            rule = db.scalar(
+                select(OvertimeRule).where(OvertimeRule.name == "Regra 2027")
+            )
             rule_id = rule.id
         post(
             client,
@@ -100,13 +118,19 @@ def test_dsr_overtime_parameters_and_users_crud(clean_database):
         }
         post(client, "/tabelas/parametros-irrf/novo", token, parameter_data)
         with SessionLocal() as db:
-            params = db.scalar(select(TaxParameterSet).where(TaxParameterSet.name == "Parâmetros 2027"))
+            params = db.scalar(
+                select(TaxParameterSet).where(TaxParameterSet.name == "Parâmetros 2027")
+            )
             params_id = params.id
         post(
             client,
             f"/tabelas/parametros-irrf/{params_id}/editar",
             token,
-            {**parameter_data, "name": "Parâmetros 2027 revisados", "dependent_deduction": "210"},
+            {
+                **parameter_data,
+                "name": "Parâmetros 2027 revisados",
+                "dependent_deduction": "210",
+            },
         )
         with SessionLocal() as db:
             params = db.get(TaxParameterSet, params_id)
@@ -131,7 +155,12 @@ def test_dsr_overtime_parameters_and_users_crud(clean_database):
             client,
             f"/usuarios/{user_id}/editar",
             token,
-            {**user_data, "full_name": "Operador Revisado", "role": "viewer", "password": ""},
+            {
+                **user_data,
+                "full_name": "Operador Revisado",
+                "role": "viewer",
+                "password": "",
+            },
         )
         with SessionLocal() as db:
             user = db.get(User, user_id)
@@ -148,15 +177,39 @@ def test_tax_table_and_bracket_crud_for_all_kinds(clean_database):
             "inss",
             InssTable,
             InssBracket,
-            {"position": "1", "min_value": "0", "max_value": "1000", "rate": "7.5", "max_contribution": "75"},
-            {"position": "1", "min_value": "0", "max_value": "1100", "rate": "7.5", "max_contribution": "82.50"},
+            {
+                "position": "1",
+                "min_value": "0",
+                "max_value": "1000",
+                "rate": "7.5",
+                "max_contribution": "75",
+            },
+            {
+                "position": "1",
+                "min_value": "0",
+                "max_value": "1100",
+                "rate": "7.5",
+                "max_contribution": "82.50",
+            },
         ),
         (
             "irrf",
             IrrfTable,
             IrrfBracket,
-            {"position": "1", "min_value": "0", "max_value": "", "rate": "0", "deduction": "0"},
-            {"position": "1", "min_value": "0", "max_value": "", "rate": "1", "deduction": "0"},
+            {
+                "position": "1",
+                "min_value": "0",
+                "max_value": "",
+                "rate": "0",
+                "deduction": "0",
+            },
+            {
+                "position": "1",
+                "min_value": "0",
+                "max_value": "",
+                "rate": "1",
+                "deduction": "0",
+            },
         ),
         (
             "reducao-irrf",
@@ -182,7 +235,13 @@ def test_tax_table_and_bracket_crud_for_all_kinds(clean_database):
     ]
     with TestClient(app) as client:
         token = login(client)
-        for index, (kind, table_model, bracket_model, create_bracket, edit_bracket) in enumerate(cases, 1):
+        for index, (
+            kind,
+            table_model,
+            bracket_model,
+            create_bracket,
+            edit_bracket,
+        ) in enumerate(cases, 1):
             name = f"Tabela CRUD {kind}"
             version_data = {
                 "name": name,
@@ -207,12 +266,24 @@ def test_tax_table_and_bracket_crud_for_all_kinds(clean_database):
             with SessionLocal() as db:
                 assert db.get(table_model, version_id).name == revised_name
 
-            post(client, f"/tabelas/{kind}/{version_id}/faixas/nova", token, create_bracket)
+            post(
+                client,
+                f"/tabelas/{kind}/{version_id}/faixas/nova",
+                token,
+                create_bracket,
+            )
             with SessionLocal() as db:
-                bracket = db.scalar(select(bracket_model).where(bracket_model.table_id == version_id))
+                bracket = db.scalar(
+                    select(bracket_model).where(bracket_model.table_id == version_id)
+                )
                 bracket_id = bracket.id
 
-            post(client, f"/tabelas/{kind}/faixas/{bracket_id}/editar", token, edit_bracket)
+            post(
+                client,
+                f"/tabelas/{kind}/faixas/{bracket_id}/editar",
+                token,
+                edit_bracket,
+            )
             with SessionLocal() as db:
                 assert db.get(bracket_model, bracket_id) is not None
 
@@ -265,13 +336,20 @@ def test_payroll_full_lifecycle(clean_database):
         response = post(client, "/folhas/nova", token, form)
         assert response.headers["location"].startswith("/folhas/")
         with SessionLocal() as db:
-            payroll = db.scalar(select(Payroll).where(Payroll.employee_id == employee_id))
+            payroll = db.scalar(
+                select(Payroll).where(Payroll.employee_id == employee_id)
+            )
             payroll_id = payroll.id
             first_total = payroll.total_he
             assert payroll.status == "draft"
             assert first_total > 0
 
-        post(client, f"/folhas/{payroll_id}/editar", token, {**form, "common_hours": "12"})
+        post(
+            client,
+            f"/folhas/{payroll_id}/editar",
+            token,
+            {**form, "common_hours": "12"},
+        )
         with SessionLocal() as db:
             payroll = db.get(Payroll, payroll_id)
             assert payroll.total_he > first_total
