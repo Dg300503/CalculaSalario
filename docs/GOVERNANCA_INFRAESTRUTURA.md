@@ -48,9 +48,26 @@ O estado deve qualificar a evidência, não a intenção. Um recurso presente no
 | Workflow de Release SemVer | Pendente | Não existe workflow de produção no repositório. |
 | Runner dedicado de produção | Pendente | Exige decisão e sessão administrativa no host. |
 | Deploy, backup, restore e rollback root-owned | Pendente | Scripts e regras sudoers ainda não existem. |
-| Estado real do host e do Portainer | Pendente | Exige inspeção administrativa no ambiente-alvo. |
+| Destino `srvinfra` em `192.168.100.15` | Pendente | Destino informado pelo responsável; falta observação por sessão SSH. |
+| Portainer no host, sem stack do CalculaSalario | Pendente | Estado informado pelo responsável; falta observação no host. |
 | Restore drill, rollback e testes de falha | Pendente | Exigem ambiente isolado e evidência operacional. |
 | Backup criptografado fora do host | Pendente | Destino, custódia, retenção e restauração precisam ser definidos. |
+
+### 2.2 Evidências locais desta revisão
+
+Executadas na branch `docs/governanca-infraestrutura`, sem acesso ao host de
+produção:
+
+| Verificação | Resultado |
+|---|---|
+| `pytest` com cobertura | 24 testes aprovados; cobertura total de 80%; aviso de transição futura de `httpx` para `httpx2`. |
+| `ruff check app tests scripts migrations` | Aprovado, sem violações. |
+| `pip-audit -r requirements.txt` | Aprovado após atualização das dependências vulneráveis. |
+| `ruff format --check app tests scripts migrations` | Pendente; 28 arquivos preexistentes exigem formatação. |
+| Docker Compose | Não executado; Docker não está disponível na estação local. |
+
+Os testes locais foram executados com Python 3.14. A confirmação oficial de
+compatibilidade permanece a execução do CI e da imagem com Python 3.12.
 
 ## 3. Acesso SSH e administração
 
@@ -58,11 +75,12 @@ O acesso humano deve usar chave SSH individual a partir de máquina autorizada.
 Nunca registrar chave privada, senha ou token neste documento, no repositório ou
 em logs de automação.
 
-O endereço, usuário e porta SSH do host de produção ainda estão `Pendentes`.
-Depois de aprovados, o acesso seguirá este formato, sem incluir credenciais:
+O host de produção definido é o `srvinfra`, no endereço `192.168.100.15`.
+O usuário e a porta SSH ainda precisam ser confirmados. O acesso seguirá este
+formato, sem incluir credenciais:
 
 ```bash
-ssh <usuario-individual>@<host-producao>
+ssh <usuario-individual>@192.168.100.15
 ```
 
 Para acessar uma porta publicada apenas em loopback:
@@ -109,6 +127,19 @@ PostgreSQL via Docker Compose. O gate-alvo deve incluir também:
 - build e healthcheck da imagem com PostgreSQL;
 - validação sintática dos scripts shell;
 - ShellCheck para scripts shell.
+
+As ferramentas Python adotadas são:
+
+| Finalidade | Ferramenta | Comando-base |
+|---|---|---|
+| Lint e imports | Ruff | `ruff check .` |
+| Formatação | Ruff | `ruff format --check .` |
+| Cobertura | pytest-cov | `pytest --cov=app --cov-report=term-missing` |
+| Dependências vulneráveis | pip-audit | `pip-audit -r requirements.txt` |
+
+As versões ficam fixadas em `requirements-dev.txt`. A linha de base medida foi
+de 80%; portanto o piso inicial de cobertura será 80% e não poderá diminuir sem
+justificativa e aprovação explícitas.
 
 Quando existir o diretório `ops/`, os scripts devem ser validados com:
 
@@ -167,23 +198,42 @@ de `Pendente` para `Verificado`.
 
 | Recurso | Padrão proposto | Estado |
 |---|---|---|
-| Clone | `/opt/calcula-salario/src` | Pendente |
-| Compose | `/opt/calcula-salario/src/docker-compose.yml` | Pendente |
+| Host | `srvinfra` (`192.168.100.15`) | Pendente de observação |
+| Clone | `/opt/calcula-salario/src` | Versionado |
+| Compose | `/opt/calcula-salario/src/docker-compose.yml` | Versionado |
 | Serviços | `app` e `db` | Versionado |
-| Imagem da aplicação | `calcula-salario:<versão>` | Pendente |
+| Imagem da aplicação | `calcula-salario:<versão>` | Versionado |
 | Volume lógico | `postgres_data:/var/lib/postgresql/data` | Versionado |
 | Nome real do volume | Derivado de `COMPOSE_PROJECT_NAME`; confirmar no host | Pendente |
-| Ambiente | `/etc/calcula-salario/calcula-salario.env`, modo `0600` | Pendente |
-| Backups locais | `/var/backups/calcula-salario` | Pendente |
-| Estado de deploys | `/var/lib/calcula-salario/deployments` | Pendente |
-| Lock global | `/run/lock/calcula-salario-maintenance.lock` | Pendente |
-| Log local | `/var/log/calcula-salario-deploy.log` | Pendente |
-| Porta e bind IP | Definir conforme rede e proxy | Pendente |
+| Ambiente | `/etc/calcula-salario/calcula-salario.env`, modo `0600` | Versionado |
+| Backups locais | `/var/backups/calcula-salario` | Versionado |
+| Estado de deploys | `/var/lib/calcula-salario/deployments` | Versionado |
+| Lock global | `/run/lock/calcula-salario-maintenance.lock` | Versionado |
+| Log local | `/var/log/calcula-salario-deploy.log` | Versionado |
+| Bind e porta | `192.168.100.15:5181` | Versionado |
+| URL inicial | `http://centrasa.corp:5181` | Pendente de DNS e teste |
+| Proxy e TLS iniciais | Sem proxy; HTTP; `HTTPS_ONLY=false` | Versionado |
 
 O arquivo persistente de ambiente conterá segredos e configuração operacional,
 ficará fora do clone, pertencerá a `root` e terá modo `0600`. O deploy deverá
 alterar somente a variável da imagem, usando arquivo temporário no mesmo
 filesystem, modo `0600`, `fsync` quando aplicável e rename atômico.
+
+Configuração não secreta inicial:
+
+```dotenv
+COMPOSE_PROJECT_NAME=calcula-salario
+CALCULA_SALARIO_IMAGE_TAG=<versao-sem-v>
+CALCULA_SALARIO_BIND_IP=192.168.100.15
+APP_PORT=5181
+APP_ENV=production
+HTTPS_ONLY=false
+PROXY_HEADERS=false
+```
+
+O DNS interno deve resolver `centrasa.corp` para `192.168.100.15`. Como não
+haverá proxy inicialmente, a porta `5181` fará parte da URL. A porta `5180`
+permanece reservada para o serviço já existente.
 
 O Compose de produção deverá usar `image: calcula-salario:${CALCULA_SALARIO_IMAGE_TAG}`
 e não `build:` durante a troca. A adaptação do Compose atual para esse contrato
@@ -242,6 +292,17 @@ O volume PostgreSQL nunca é copiado enquanto o banco está escrevendo sem uma
 estratégia de snapshot suportada. Backups devem ter retenção definida e cópia
 criptografada fora do host.
 
+Objetivos operacionais iniciais definidos para o projeto:
+
+- RPO normal de até 24 horas, com backup adicional obrigatório antes de deploy, migration, restore ou rollback;
+- RTO de até 4 horas durante janela assistida;
+- retenção local de 30 backups diários e 12 backups mensais;
+- ao menos uma cópia criptografada fora do `srvinfra`.
+
+O destino externo será escolhido após inventariar armazenamento disponível e
+responsáveis pela chave. Até lá, a cópia externa permanece `Pendente` e o
+ambiente não deve ser considerado plenamente protegido contra perda do host.
+
 ### 8.2 Restore
 
 Restore é manual, destrutivo, autorizado e sempre precedido por backup
@@ -262,23 +323,25 @@ restaurar automaticamente o PostgreSQL.
 
 O Portainer não é requisito para backup, restore ou rollback.
 
-## 9. Transição do Portainer
+## 9. Portainer e primeira implantação
 
-Esta seção só se aplica se a stack real estiver atualmente sob controle do
-Portainer. O estado ainda precisa ser confirmado.
+O `srvinfra` possui Portainer, mas ainda não existe stack do CalculaSalario.
+Portanto não há migração nem volume preexistente deste projeto a remover. A
+primeira implantação será criada diretamente pelo Compose root-owned e apenas
+observada no Portainer.
 
-Em uma única janela controlada:
+Em uma janela controlada:
 
-1. inspecionar projeto Compose, imagens, portas, bind IP, proxy, serviços e volume real;
-2. identificar o commit, a versão e as migrations em execução;
-3. executar e validar backup controlado;
-4. criar o ambiente persistente com os valores observados, sem registrá-los em logs;
-5. parar e remover somente os containers/stack, preservando o volume PostgreSQL;
-6. subir a mesma versão pelo Compose root-owned;
-7. validar healthchecks, login, funcionários, folhas, tabelas fiscais, auditoria e relatórios;
+1. confirmar no host que não existem containers, projeto Compose ou volume com nomes conflitantes;
+2. confirmar que `5181` está livre e que `centrasa.corp` resolve para o host;
+3. instalar diretórios, ambiente, scripts e permissões root-owned;
+4. construir a imagem versionada no `srvinfra`;
+5. criar o volume PostgreSQL e subir `db` e `app` pelo Compose;
+6. validar healthchecks, Alembic, login e troca da senha inicial;
+7. criar e validar o primeiro backup;
 8. reiniciar os serviços e comprovar persistência;
-9. confirmar observação no Portainer;
-10. habilitar releases automatizadas somente após aceite formal.
+9. confirmar que o Portainer observa a stack sem controlá-la;
+10. executar restore drill em ambiente isolado antes de habilitar releases automáticas.
 
 O primeiro deploy automatizado deve ser uma versão PATCH pequena, sem migration
 destrutiva e com rollback previamente ensaiado.
@@ -309,7 +372,7 @@ responsáveis, não inferidos pela automação.
 
 | Demanda | Estado | Dono | Risco | Dependências | Evidência esperada | Revalidar em |
 |---|---|---|---|---|---|---|
-| Definir host, rede, porta, proxy e TLS | Pendente | A definir | Alto | Infraestrutura e segurança | Inventário aprovado e teste de acesso | A definir |
+| Validar host, DNS, porta 5181 e HTTP sem proxy | Pendente | A definir | Alto | Acesso ao `srvinfra` e DNS interno | Inventário e healthcheck pela URL definida | A definir |
 | Consolidar lint, formato, cobertura e auditoria no CI | Pendente | A definir | Médio | Escolha das ferramentas e limiar | Workflow verde em PR | A definir |
 | Incluir Bash e ShellCheck no CI | Pendente | A definir | Médio | ShellCheck no runner hospedado | Workflow rejeita script inválido | A definir |
 | Implementar validação de Release, tag, `VERSION` e SHA | Pendente | A definir | Alto | Política SemVer | Releases válidas e inválidas testadas | A definir |
@@ -317,35 +380,32 @@ responsáveis, não inferidos pela automação.
 | Instalar runner dedicado | Pendente | A definir | Alto | Host, GitHub Environment e token efêmero | Serviço, labels e job controlado | A definir |
 | Instalar deploy e sudoers root-owned | Pendente | A definir | Crítico | Revisão de segurança | Permissões, validações e testes negativos | A definir |
 | Implementar lock, backup, restore e rollback root-owned | Pendente | A definir | Crítico | Paths, retenção e janela | Testes de sucesso, falha e concorrência | A definir |
-| Migrar controle do Portainer para Compose | Pendente | A definir | Alto | Confirmar estado atual | Persistência após restart e aceite | A definir |
+| Fazer primeira implantação pelo Compose e observar no Portainer | Pendente | A definir | Alto | Host preparado e porta livre | Persistência após restart e aceite | A definir |
 | Testar idempotência, healthcheck falho e conflito de tag | Pendente | A definir | Alto | Ambiente de homologação | Logs locais e resultados registrados | A definir |
 | Executar restore drill e rollback de imagem | Pendente | A definir | Crítico | Backup validado e homologação | Relatório com RPO/RTO medidos | A definir |
 | Criar backup criptografado fora do host | Pendente | A definir | Crítico | Destino, chave e retenção | Restauração comprovada da cópia externa | A definir |
 | Definir custódia e rotação de credenciais | Pendente | A definir | Crítico | Responsáveis e cofre | Procedimento aprovado sem expor segredo | A definir |
 | Definir retenção de backups e logs | Pendente | A definir | Alto | Capacidade e requisitos legais | Política e expurgo testado | A definir |
 | Planejar atualização de Python e dependências | Pendente | A definir | Médio | Política de suporte e auditoria | PR testado e plano periódico | A definir |
+| Migrar o cliente de testes de `httpx` para `httpx2` | Pendente | A definir | Baixo | Compatibilidade FastAPI/Starlette | Suíte sem aviso de depreciação | A definir |
 
 ## 12. Informações necessárias antes da implementação
 
-As decisões abaixo precisam ser fornecidas ou aprovadas para executar a
-governança de produção sem suposições arriscadas:
+Os pontos abaixo ainda precisam ser confirmados durante a preparação para
+executar a governança de produção sem suposições arriscadas:
 
-1. hostname/IP do ambiente, usuário SSH humano e política de acesso;
-2. confirmação de que o alvo é o `srvinfra` e do estado atual no Portainer;
-3. caminhos definitivos do clone, ambiente, backups, estado e logs;
-4. porta, bind IP, DNS, proxy reverso, certificado e política TLS;
-5. nome real do projeto Compose e do volume PostgreSQL existente;
-6. estratégia de imagem: build exclusivamente no host ou registry aprovado;
-7. proprietários funcional e técnico, substituto e aprovadores de produção;
-8. janela de mudança e canal de comunicação de incidentes;
-9. RPO, RTO, retenção local, destino externo e responsável pelas chaves de backup;
-10. ambiente disponível para restore drill e simulações de falha;
-11. ferramentas aprovadas para lint, formato, cobertura e auditoria Python;
-12. limiar mínimo de cobertura e política de atualização de dependências.
+1. usuário e porta SSH, chave individual autorizada e política de acesso;
+2. resolução DNS de `centrasa.corp` e disponibilidade da porta `5181`;
+3. capacidade de disco para imagens, PostgreSQL, logs e retenção proposta;
+4. proprietários funcional e técnico, substituto e aprovadores de produção;
+5. janela de mudança e canal de comunicação de incidentes;
+6. armazenamento externo e responsável pela custódia das chaves de backup;
+7. ambiente disponível para restore drill e simulações de falha;
+8. plano para aplicar a formatação Ruff aos 28 arquivos preexistentes sem misturar a mudança mecânica com alterações funcionais.
 
 Até essas respostas existirem, é possível evoluir e testar CI e scripts em
-ambiente isolado, mas não instalar runner, sudoers nem executar migração do
-Portainer ou deploy de produção.
+ambiente isolado, mas não instalar runner ou sudoers nem executar deploy de
+produção.
 
 ## 13. Checklist de aceite
 
