@@ -19,6 +19,16 @@ Em produção é proibido executar `docker compose down -v` ou qualquer comando
 equivalente que remova volumes. A remoção deliberada de volume só é permitida em
 ambiente descartável, com alvo explícito e sem dados que precisem ser preservados.
 
+### 1.1 Responsabilidades
+
+| Papel | Responsável | Estado |
+|---|---|---|
+| Proprietário funcional | A definir | Pendente |
+| Responsável técnico | Nauter Daguier | Versionado |
+| Aprovador de produção | Daniel Cruz | Versionado |
+| Substituto técnico | Bernardo Garcia Marques | Versionado |
+| Custódia da cópia externa no `t001521` | Bernardo Garcia Marques | Versionado |
+
 ## 2. Estado de confiança
 
 | Estado | Uso |
@@ -51,7 +61,7 @@ O estado deve qualificar a evidência, não a intenção. Um recurso presente no
 | Destino `srvinfra` em `192.168.100.15` | Verificado | Hostname e endereço confirmados por sessão SSH em 2026-08-10. |
 | Portainer no host, sem stack do CalculaSalario | Pendente | Porta 9443 observada e ausência da stack informada pelo responsável; falta inspeção via Docker com `sudo`. |
 | Restore drill, rollback e testes de falha | Pendente | Exigem ambiente isolado e evidência operacional. |
-| Backup criptografado fora do host | Pendente | Destino, custódia, retenção e restauração precisam ser definidos. |
+| Backup criptografado fora do host | Pendente | Destino e custódia definidos no `t001521`; falta implementar e testar cópia e restauração. |
 
 ### 2.2 Evidências locais desta revisão
 
@@ -106,6 +116,15 @@ ssh -L <porta-local>:127.0.0.1:<porta-remota> <usuario-individual>@<host-produca
 
 O usuário humano pode usar `sudo` interativo durante bootstrap e manutenção
 autorizada. O runner não reutiliza a conta humana e não recebe sudo genérico.
+
+O operador automatizado nunca solicita nem recebe senha por chat, arquivo ou
+variável. Quando um comando exigir `sudo` interativo:
+
+1. o operador prepara e revisa o comando ou script versionado;
+2. Nauter Daguier o executa em um terminal próprio conectado ao `srvinfra`;
+3. a senha é digitada somente no prompt do `sudo` e não é copiada para o chat;
+4. apenas a saída sanitizada, sem segredos ou dados operacionais, retorna como evidência;
+5. o operador continua as verificações não privilegiadas por SSH.
 
 Antes de uma janela administrativa, registrar sem segredos:
 
@@ -317,11 +336,36 @@ Objetivos operacionais iniciais definidos para o projeto:
 - retenção local de 30 backups diários e 12 backups mensais;
 - ao menos uma cópia criptografada fora do `srvinfra`.
 
-O destino externo será escolhido após inventariar armazenamento disponível e
-responsáveis pela chave. Até lá, a cópia externa permanece `Pendente` e o
-ambiente não deve ser considerado plenamente protegido contra perda do host.
+O destino e o custodiante externos estão definidos abaixo. A proteção permanece
+`Pendente` até a primeira cópia ser transferida, descriptografada e restaurada
+com sucesso em ambiente isolado.
 
-### 8.2 Restore
+### 8.2 Cópia externa no `t001521`
+
+O destino aprovado é o computador Windows `t001521`, no diretório:
+
+```text
+C:\Users\t001521\Backups\CalculaSalario
+```
+
+O fluxo será iniciado pelo PC, nunca por compartilhamento aberto no servidor:
+
+1. gerar no `t001521` uma identidade exclusiva com `age-keygen`;
+2. proteger a chave privada com ACL restrita ao usuário e mantê-la fora do Git e da pasta sincronizada;
+3. instalar somente a chave pública no `srvinfra`;
+4. o backup root-owned gera `pg_dump`, valida, calcula checksum e produz um arquivo `.backup.age` com `age`;
+5. uma tarefa no `t001521` usa SCP para baixar o arquivo criptografado e seu checksum;
+6. validar checksum após transferência e aplicar retenção local de 30 diários e 12 mensais;
+7. executar periodicamente descriptografia e restore drill em ambiente isolado.
+
+A chave privada nunca fica no `srvinfra`. O servidor precisa apenas do recipient
+público do `age`, que não permite descriptografar backups. Se o `t001521` estiver
+desligado, o backup local no servidor é preservado e a cópia externa é retomada
+na próxima execução. Para atender ao RPO externo de 24 horas, o PC precisa
+executar a tarefa de cópia ao menos uma vez por dia. Este fluxo permanece
+`Pendente` até comprovar geração, transferência, descriptografia e restore.
+
+### 8.3 Restore
 
 Restore é manual, destrutivo, autorizado e sempre precedido por backup
 preventivo do estado atual. Deve ocorrer primeiro em ambiente isolado quando a
@@ -332,7 +376,7 @@ O banco nunca é restaurado automaticamente durante deploy ou rollback de
 imagem. Migrations incompatíveis exigem plano específico aprovado antes do
 deploy.
 
-### 8.3 Rollback de imagem
+### 8.4 Rollback de imagem
 
 O rollback cria backup pré-rollback, valida a imagem anterior, altera a tag do
 ambiente atomicamente, recria somente o necessário com Docker Compose e aguarda
@@ -390,22 +434,22 @@ responsáveis, não inferidos pela automação.
 
 | Demanda | Estado | Dono | Risco | Dependências | Evidência esperada | Revalidar em |
 |---|---|---|---|---|---|---|
-| Validar host, DNS, porta 5181 e HTTP sem proxy | Pendente | A definir | Alto | Acesso ao `srvinfra` e DNS interno | Inventário e healthcheck pela URL definida | A definir |
-| Consolidar lint, formato, cobertura e auditoria no CI | Pendente | A definir | Médio | Escolha das ferramentas e limiar | Workflow verde em PR | A definir |
-| Incluir Bash e ShellCheck no CI | Pendente | A definir | Médio | ShellCheck no runner hospedado | Workflow rejeita script inválido | A definir |
-| Implementar validação de Release, tag, `VERSION` e SHA | Pendente | A definir | Alto | Política SemVer | Releases válidas e inválidas testadas | A definir |
-| Adaptar Compose para imagem versionada em produção | Pendente | A definir | Alto | Contrato do host | Compose renderizado sem build e deploy de teste | A definir |
-| Instalar runner dedicado | Pendente | A definir | Alto | Host, GitHub Environment e token efêmero | Serviço, labels e job controlado | A definir |
-| Instalar deploy e sudoers root-owned | Pendente | A definir | Crítico | Revisão de segurança | Permissões, validações e testes negativos | A definir |
-| Implementar lock, backup, restore e rollback root-owned | Pendente | A definir | Crítico | Paths, retenção e janela | Testes de sucesso, falha e concorrência | A definir |
-| Fazer primeira implantação pelo Compose e observar no Portainer | Pendente | A definir | Alto | Host preparado e porta livre | Persistência após restart e aceite | A definir |
-| Testar idempotência, healthcheck falho e conflito de tag | Pendente | A definir | Alto | Ambiente de homologação | Logs locais e resultados registrados | A definir |
-| Executar restore drill e rollback de imagem | Pendente | A definir | Crítico | Backup validado e homologação | Relatório com RPO/RTO medidos | A definir |
-| Criar backup criptografado fora do host | Pendente | A definir | Crítico | Destino, chave e retenção | Restauração comprovada da cópia externa | A definir |
-| Definir custódia e rotação de credenciais | Pendente | A definir | Crítico | Responsáveis e cofre | Procedimento aprovado sem expor segredo | A definir |
-| Definir retenção de backups e logs | Pendente | A definir | Alto | Capacidade e requisitos legais | Política e expurgo testado | A definir |
-| Planejar atualização de Python e dependências | Pendente | A definir | Médio | Política de suporte e auditoria | PR testado e plano periódico | A definir |
-| Migrar o cliente de testes de `httpx` para `httpx2` | Pendente | A definir | Baixo | Compatibilidade FastAPI/Starlette | Suíte sem aviso de depreciação | A definir |
+| Validar host, DNS, porta 5181 e HTTP sem proxy | Pendente | Nauter Daguier | Alto | Acesso ao `srvinfra` e DNS interno | Inventário e healthcheck pela URL definida | A definir |
+| Consolidar lint, formato, cobertura e auditoria no CI | Pendente | Nauter Daguier | Médio | Escolha das ferramentas e limiar | Workflow verde em PR | A definir |
+| Incluir Bash e ShellCheck no CI | Pendente | Nauter Daguier | Médio | ShellCheck no runner hospedado | Workflow rejeita script inválido | A definir |
+| Implementar validação de Release, tag, `VERSION` e SHA | Pendente | Nauter Daguier | Alto | Política SemVer | Releases válidas e inválidas testadas | A definir |
+| Adaptar Compose para imagem versionada em produção | Pendente | Nauter Daguier | Alto | Contrato do host | Compose renderizado sem build e deploy de teste | A definir |
+| Instalar runner dedicado | Pendente | Nauter Daguier | Alto | Host, GitHub Environment e token efêmero | Serviço, labels e job controlado | A definir |
+| Instalar deploy e sudoers root-owned | Pendente | Nauter Daguier | Crítico | Revisão de segurança | Permissões, validações e testes negativos | A definir |
+| Implementar lock, backup, restore e rollback root-owned | Pendente | Nauter Daguier | Crítico | Paths, retenção e janela | Testes de sucesso, falha e concorrência | A definir |
+| Fazer primeira implantação pelo Compose e observar no Portainer | Pendente | Nauter Daguier | Alto | Host preparado e porta livre | Persistência após restart e aceite | A definir |
+| Testar idempotência, healthcheck falho e conflito de tag | Pendente | Nauter Daguier | Alto | Ambiente de homologação | Logs locais e resultados registrados | A definir |
+| Executar restore drill e rollback de imagem | Pendente | Nauter Daguier | Crítico | Backup validado e homologação | Relatório com RPO/RTO medidos | A definir |
+| Criar backup criptografado no `t001521` | Pendente | Bernardo Garcia Marques | Crítico | `age`, chave, SCP e retenção | Restauração comprovada da cópia externa | A definir |
+| Definir custódia e rotação de credenciais | Pendente | Nauter Daguier | Crítico | Responsáveis e cofre | Procedimento aprovado sem expor segredo | A definir |
+| Definir retenção de backups e logs | Pendente | Nauter Daguier | Alto | Capacidade e requisitos legais | Política e expurgo testado | A definir |
+| Planejar atualização de Python e dependências | Pendente | Nauter Daguier | Médio | Política de suporte e auditoria | PR testado e plano periódico | A definir |
+| Migrar o cliente de testes de `httpx` para `httpx2` | Pendente | Nauter Daguier | Baixo | Compatibilidade FastAPI/Starlette | Suíte sem aviso de depreciação | A definir |
 
 ## 12. Informações necessárias antes da implementação
 
@@ -414,9 +458,9 @@ executar a governança de produção sem suposições arriscadas:
 
 1. correção do DNS interno de `centrasa.corp` para `192.168.100.15`;
 2. sessão administrativa com `sudo` para inventariar Docker/Portainer e executar o bootstrap;
-3. proprietários funcional e técnico, substituto e aprovadores de produção;
+3. proprietário funcional do sistema;
 4. janela de mudança e canal de comunicação de incidentes;
-5. armazenamento externo e responsável pela custódia das chaves de backup;
+5. instalação do `age` no `srvinfra` e no `t001521`, seguida da geração local da chave;
 6. ambiente disponível para restore drill e simulações de falha;
 7. plano para aplicar a formatação Ruff aos 28 arquivos preexistentes sem misturar a mudança mecânica com alterações funcionais.
 
