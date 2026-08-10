@@ -69,3 +69,19 @@ sudo systemctl list-units --type=service | grep actions.runner
 
 Do `t001521`, validar `http://192.168.100.15:5181`, efetuar login, trocar a
 senha inicial e confirmar persistência após restart assistido.
+
+## Cópia externa criptografada
+
+Depois de instalar `age`, cadastrar somente o destinatário público em
+`/etc/calcula-salario/backup-recipient.txt` e gerar um backup, execute no
+PowerShell do `t001521`:
+
+```powershell
+.\ops\copy-encrypted-backup.ps1
+```
+
+O comando solicita `sudo` no próprio terminal, valida o checksum antes e depois
+do SCP e copia somente `.backup.age` e seu checksum para
+`C:\Users\t001521\Backups\CalculaSalario`. O backup PostgreSQL em claro continua
+restrito a `root` no servidor. A exportação não remove arquivos nem aplica
+retenção automaticamente.

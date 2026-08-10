@@ -14,7 +14,7 @@ install -d -m 0755 -o root -g root /opt/calcula-salario /var/lib/calcula-salario
 install -d -m 0700 -o root -g root /etc/calcula-salario /var/backups/calcula-salario
 install -d -m 0755 -o root -g root /usr/local/lib/calcula-salario
 install -m 0644 -o root -g root "${REPO_ROOT}/ops/lib/common.sh" /usr/local/lib/calcula-salario/common.sh
-for script_name in calcula-salario-deploy calcula-salario-backup calcula-salario-restore calcula-salario-rollback; do
+for script_name in calcula-salario-deploy calcula-salario-backup calcula-salario-restore calcula-salario-rollback calcula-salario-export-backup; do
     install -m 0755 -o root -g root "${REPO_ROOT}/ops/${script_name}" "/usr/local/sbin/${script_name}"
 done
 touch /var/log/calcula-salario-deploy.log

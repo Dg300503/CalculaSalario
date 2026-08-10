@@ -51,10 +51,10 @@ O estado deve qualificar a evidência, não a intenção. Um recurso presente no
 | Healthchecks da aplicação e do banco | Versionado | `Dockerfile` e `docker-compose.yml`. |
 | Container da aplicação sem privilégio root | Versionado | Usuário `app`, UID 10001, no `Dockerfile`. |
 | Migrations Alembic no entrypoint | Versionado | `docker/entrypoint.sh` e `migrations/`. |
-| Testes e integração PostgreSQL no CI | Versionado | `.github/workflows/ci.yml`. |
+| Testes e integração PostgreSQL no CI | Verificado | PR #2, execução GitHub Actions `31421145978`, aprovada em Python 3.12 com PostgreSQL. |
 | Backup e restore PostgreSQL manuais | Versionado | `scripts/docker_db.py`. |
-| Formatação, cobertura e auditoria de dependências no CI | Versionado | Gates definidos em `.github/workflows/ci.yml`; falta execução no GitHub. |
-| Validação Bash e ShellCheck | Versionado | Gates no CI e validação reproduzível executada no `srvinfra`. |
+| Formatação, cobertura e auditoria de dependências no CI | Verificado | PR #2, execução GitHub Actions `31421145978`, aprovada. |
+| Validação Bash e ShellCheck | Verificado | PR #2 e validação reproduzível executada no `srvinfra`. |
 | Compose de produção com imagem versionada | Versionado | `compose.production.yaml` renderizado no `srvinfra` sem iniciar serviços. |
 | Workflow de Release SemVer | Versionado | `.github/workflows/release.yml`; falta publicar e executar a primeira Release. |
 | Runner dedicado de produção | Versionado | Instalador e contrato definidos; falta registro e serviço no host. |
@@ -62,7 +62,8 @@ O estado deve qualificar a evidência, não a intenção. Um recurso presente no
 | Destino `srvinfra` em `192.168.100.15` | Verificado | Hostname e endereço confirmados por sessão SSH em 2026-08-10. |
 | Portainer no host, sem stack do CalculaSalario | Pendente | Porta 9443 observada e ausência da stack informada pelo responsável; falta inspeção via Docker com `sudo`. |
 | Restore drill, rollback e testes de falha | Pendente | Exigem ambiente isolado e evidência operacional. |
-| Backup criptografado fora do host | Pendente | Destino e custódia definidos no `t001521`; falta implementar e testar cópia e restauração. |
+| Exportação de backup criptografado | Versionado | Scripts root-owned e PowerShell copiam somente `.backup.age` com checksum; falta instalar e executar. |
+| Backup criptografado fora do host | Pendente | Destino e custódia definidos no `t001521`; falta instalar `age`, transferir, descriptografar e testar restauração isolada. |
 
 ### 2.2 Evidências locais desta revisão
 
@@ -80,7 +81,8 @@ produção:
 | Compose de produção | `docker compose config --quiet` aprovado no `srvinfra`, sem iniciar containers ou criar volume. |
 
 Os testes locais foram executados com Python 3.14. A confirmação oficial de
-compatibilidade permanece a execução do CI e da imagem com Python 3.12.
+compatibilidade foi obtida no CI e na imagem com Python 3.12 na execução
+`31421145978` do PR #2.
 
 ### 2.3 Evidências do `srvinfra` em 2026-08-10
 
@@ -369,6 +371,12 @@ O fluxo será iniciado pelo PC, nunca por compartilhamento aberto no servidor:
 6. validar checksum após transferência e aplicar retenção local de 30 diários e 12 mensais;
 7. executar periodicamente descriptografia e restore drill em ambiente isolado.
 
+O contrato dos passos 4 a 6 está versionado em
+`calcula-salario-backup`, `calcula-salario-export-backup` e
+`copy-encrypted-backup.ps1`. A exportação cria uma área somente para o grupo
+humano `nauter`, contendo exclusivamente o artefato `.age` e seu checksum; o
+arquivo PostgreSQL em claro permanece em diretório `0700` pertencente a `root`.
+
 A chave privada nunca fica no `srvinfra`. O servidor precisa apenas do recipient
 público do `age`, que não permite descriptografar backups. Se o `t001521` estiver
 desligado, o backup local no servidor é preservado e a cópia externa é retomada
@@ -446,8 +454,8 @@ responsáveis, não inferidos pela automação.
 | Demanda | Estado | Dono | Risco | Dependências | Evidência esperada | Revalidar em |
 |---|---|---|---|---|---|---|
 | Validar host, porta 5181 e HTTP sem proxy | Pendente | Nauter Daguier | Alto | Acesso ao `srvinfra` | Inventário e healthcheck pela URL por IP | A definir |
-| Consolidar lint, formato, cobertura e auditoria no CI | Versionado | Nauter Daguier | Médio | Publicação da branch | Workflow verde em PR/main | A definir |
-| Incluir Bash e ShellCheck no CI | Versionado | Nauter Daguier | Médio | Publicação da branch | Workflow verde e rejeição de script inválido | A definir |
+| Consolidar lint, formato, cobertura e auditoria no CI | Verificado | Nauter Daguier | Médio | Publicação da branch | Workflow verde no PR #2, execução `31421145978` | A definir |
+| Incluir Bash e ShellCheck no CI | Verificado | Nauter Daguier | Médio | Publicação da branch | Gates verdes no PR #2 e validação reproduzível no host | A definir |
 | Implementar validação de Release, tag, `VERSION` e SHA | Versionado | Nauter Daguier | Alto | Primeira Release | Releases válidas e inválidas testadas | A definir |
 | Adaptar Compose para imagem versionada em produção | Versionado | Nauter Daguier | Alto | Bootstrap do host | Compose renderizado e deploy de teste | A definir |
 | Instalar runner dedicado | Pendente | Nauter Daguier | Alto | Host, GitHub Environment e token efêmero | Serviço, labels e job controlado | A definir |
@@ -479,8 +487,8 @@ produção.
 
 ## 13. Checklist de aceite
 
-- [ ] Branch e Pull Request identificados.
-- [ ] CI, lint, formato, Bash, ShellCheck, testes, cobertura e auditoria aprovados.
+- [x] Branch e Pull Request identificados: PR #2 integrado em `main`.
+- [x] CI, lint, formato, Bash, ShellCheck, testes, cobertura e auditoria aprovados na execução `31421145978`.
 - [ ] Release estável aponta para commit de `main` e coincide com `VERSION`.
 - [ ] Backup validado foi criado antes da troca.
 - [ ] Imagem contém versão e SHA esperados.

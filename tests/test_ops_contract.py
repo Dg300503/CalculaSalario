@@ -64,3 +64,14 @@ def test_production_job_has_no_checkout_or_external_action():
         'run: sudo /usr/local/sbin/calcula-salario-deploy "$VERSION" "$COMMIT_SHA"'
         in deploy_job
     )
+
+
+def test_external_backup_export_never_exposes_plain_backup():
+    exporter = (OPS / "calcula-salario-export-backup").read_text(encoding="utf-8")
+    copier = (OPS / "copy-encrypted-backup.ps1").read_text(encoding="utf-8")
+
+    assert "*.backup.age" in exporter
+    assert 'export_group="nauter"' in exporter
+    assert "*.backup.age" in copier
+    assert "Get-FileHash" in copier
+    assert "*.backup'" not in copier
