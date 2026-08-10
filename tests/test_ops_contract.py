@@ -75,3 +75,12 @@ def test_external_backup_export_never_exposes_plain_backup():
     assert "*.backup.age" in copier
     assert "Get-FileHash" in copier
     assert "*.backup'" not in copier
+
+
+def test_runner_installer_resumes_registration_and_starts_from_runner_root():
+    installer = (OPS / "install-runner.sh").read_text(encoding="utf-8")
+
+    assert '[[ ! -f "${RUNNER_HOME}/.runner" ]]' in installer
+    assert 'cd "${RUNNER_HOME}"' in installer
+    assert "[[ ! -f .service ]]" in installer
+    assert installer.index("./svc.sh start") < installer.index("sudoers_file=")
