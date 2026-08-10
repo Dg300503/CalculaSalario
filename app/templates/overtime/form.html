@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Nova regra de HE' if mode == 'create' else 'Editar regra de HE' }} | Folha de Pagamentos{% endblock %}
+{% block content %}
+{% set fd = form_data if form_data is defined else {} %}
+<div class="page-heading"><div><span class="eyebrow">Horas extras</span><h1>{{ 'Nova regra' if mode == 'create' else 'Editar regra' }}</h1><p>Os adicionais são informados em percentual, sem incluir os 100% da hora-base.</p></div></div>
+<form method="post" class="card form-card" action="{{ '/regras-horas-extras/nova' if mode == 'create' else '/regras-horas-extras/' ~ rule.id ~ '/editar' }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<section class="form-section"><div class="form-section-heading"><h2>Vigência</h2><p>A folha usa a regra ativa mais recente aplicável à competência.</p></div><div class="form-grid">
+<label class="field col-6"><span>Nome *</span><input name="name" value="{{ fd.get('name', rule.name or '') }}" required></label>
+<label class="field col-3"><span>Válida a partir de *</span><input type="date" name="valid_from" value="{{ fd.get('valid_from', rule.valid_from|iso_date) }}" required></label>
+<label class="field col-3"><span>Válida até</span><input type="date" name="valid_to" value="{{ fd.get('valid_to', rule.valid_to|iso_date) }}"></label>
+<div class="checkbox-field col-3"><input id="active" type="checkbox" name="active" {{ 'checked' if (fd.get('active') if form_data is defined else rule.active) }}><label for="active">Regra ativa</label></div>
+</div></section>
+<section class="form-section"><div class="form-section-heading"><h2>Horas extras comuns</h2><p>Primeira faixa, segunda faixa e excedente.</p></div><div class="form-grid">
+<label class="field col-3"><span>Limite da 1ª faixa (h)</span><input type="number" step="0.001" min="0" name="common_tier1_limit" value="{{ fd.get('common_tier1_limit', rule.common_tier1_limit or 0) }}" required></label>
+<label class="field col-3"><span>Adicional da 1ª faixa</span><div class="input-group"><input type="number" step="0.001" min="0" name="common_tier1_rate" value="{{ fd.get('common_tier1_rate', (rule.common_tier1_rate or 0) * 100) }}" required><span class="input-suffix">%</span></div></label>
+<label class="field col-3"><span>Limite da 2ª faixa (h)</span><input type="number" step="0.001" min="0" name="common_tier2_limit" value="{{ fd.get('common_tier2_limit', rule.common_tier2_limit or 0) }}" required></label>
+<label class="field col-3"><span>Adicional da 2ª faixa</span><div class="input-group"><input type="number" step="0.001" min="0" name="common_tier2_rate" value="{{ fd.get('common_tier2_rate', (rule.common_tier2_rate or 0) * 100) }}" required><span class="input-suffix">%</span></div></label>
+<label class="field col-4"><span>Adicional do excedente</span><div class="input-group"><input type="number" step="0.001" min="0" name="common_tier3_rate" value="{{ fd.get('common_tier3_rate', (rule.common_tier3_rate or 0) * 100) }}" required><span class="input-suffix">%</span></div></label>
+<label class="field col-4"><span>Adicional de sábado</span><div class="input-group"><input type="number" step="0.001" min="0" name="saturday_rate" value="{{ fd.get('saturday_rate', (rule.saturday_rate or 0) * 100) }}" required><span class="input-suffix">%</span></div></label>
+<label class="field col-4"><span>Adicional de domingo</span><div class="input-group"><input type="number" step="0.001" min="0" name="sunday_rate" value="{{ fd.get('sunday_rate', (rule.sunday_rate or 0) * 100) }}" required><span class="input-suffix">%</span></div></label>
+<label class="field col-12"><span>Observações</span><textarea name="notes">{{ fd.get('notes', rule.notes or '') }}</textarea></label>
+</div></section>
+<div class="form-actions"><a class="button button-secondary" href="/regras-horas-extras">Cancelar</a><button class="button button-primary" type="submit">Salvar regra</button></div>
+</form>
+{% endblock %}

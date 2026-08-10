@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Entrar | Folha de Pagamentos</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<div class="login-page">
+  <section class="login-hero">
+    <div class="brand-mark">FP</div>
+    <h1>Folha de pagamento sem depender de fórmulas invisíveis.</h1>
+    <p>Horas extras em faixas, DSR, INSS progressivo, IRRF, redução mensal, descontos e histórico de cálculo. Tudo editável e auditável, com memória de cálculo e referências para conferência.</p>
+  </section>
+  <section class="login-panel">
+    <form class="card login-card" method="post" action="/login">
+      <h2>Acessar o sistema</h2>
+      <p class="muted">Use sua conta cadastrada.</p>
+      {% for item in flashes %}<div class="alert alert-{{ item.category }}">{{ item.message }}</div>{% endfor %}
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="field"><label for="username">Usuário</label><input id="username" name="username" autocomplete="username" required autofocus></div>
+      <div class="field"><label for="password">Senha</label><input id="password" name="password" type="password" autocomplete="current-password" required></div>
+      <button class="btn btn-primary" type="submit">Entrar</button>
+      <p class="help" style="margin-top:18px">No primeiro acesso, use o usuário e a senha exibidos por <span class="code">python scripts/prepare_env.py</span>. Troque a senha após entrar.</p>
+    </form>
+  </section>
+</div>
+</body>
+</html>

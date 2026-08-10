@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Painel | Folha de Pagamentos{% endblock %}
+{% block topbar %}Painel operacional{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div><h1>Visão da competência {{ reference_competence|month_br }}</h1><p>Indicadores calculados a partir das folhas registradas e do calendário DSR vigente.</p></div>
+  <div class="actions"><a class="btn btn-primary" href="/folhas/nova">＋ Nova folha</a></div>
+</div>
+<div class="kpi-grid">
+  <div class="card kpi"><div class="kpi-label">Funcionários ativos</div><div class="kpi-value">{{ employee_count }}</div><div class="kpi-note">Cadastros disponíveis para cálculo</div></div>
+  <div class="card kpi"><div class="kpi-label">Folhas na competência</div><div class="kpi-value">{{ payroll_count }}</div><div class="kpi-note">{{ closed_count }} fechada(s)</div></div>
+  <div class="card kpi"><div class="kpi-label">Pagamento líquido</div><div class="kpi-value">{{ payment_total|brl }}</div><div class="kpi-note">Soma das folhas registradas</div></div>
+  <div class="card kpi"><div class="kpi-label">Calendário DSR</div><div class="kpi-value">{{ dsr.workdays if dsr else 'Pendente' }}</div><div class="kpi-note">{% if dsr %}dias úteis e {{ dsr.sundays_holidays }} domingos/feriados{% else %}Cadastre antes de calcular{% endif %}</div></div>
+</div>
+<div class="grid-2">
+  <section class="card">
+    <div class="card-header"><h2>Folhas recentes</h2><a href="/folhas">Ver todas</a></div>
+    <div class="table-wrap">
+      {% if latest_payrolls %}<table><thead><tr><th>Funcionário</th><th>Competência</th><th>Status</th><th class="numeric">Pagamento</th></tr></thead><tbody>
+      {% for item in latest_payrolls %}<tr><td><a class="strong" href="/folhas/{{ item.id }}">{{ item.employee_name_snapshot or item.employee.name }}</a></td><td>{{ item.competence|month_br }}</td><td><span class="badge {{ 'badge-success' if item.status == 'closed' else 'badge-warning' }}">{{ 'Fechada' if item.status == 'closed' else 'Rascunho' }}</span></td><td class="numeric">{{ item.payment_amount|brl }}</td></tr>{% endfor %}
+      </tbody></table>{% else %}<div class="empty"><strong>Nenhuma folha calculada</strong>Crie a primeira folha para iniciar os cálculos.</div>{% endif %}
+    </div>
+  </section>
+  <section class="card">
+    <div class="card-header"><h2>Atalhos</h2></div>
+    <div class="card-body">
+      <div class="grid-2">
+        <a class="btn btn-secondary" href="/funcionarios/novo">Cadastrar funcionário</a>
+        <a class="btn btn-secondary" href="/calendario-dsr/novo">Cadastrar competência DSR</a>
+        <a class="btn btn-secondary" href="/tabelas/inss">Revisar tabela INSS</a>
+        <a class="btn btn-secondary" href="/tabelas/irrf">Revisar tabela IRRF</a>
+      </div>
+      <div class="alert alert-info" style="margin-top:18px;margin-bottom:0">Folhas fechadas mantêm os valores e as referências das tabelas usadas no cálculo. Novas versões de tabelas não alteram automaticamente folhas já fechadas.</div>
+    </div>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,32 @@
+CALCULASALARIO
+Versao: 1.1.0
+Data da entrega: 10/08/2026
+
+ESCOPO ENTREGUE
+- Aplicacao web FastAPI com banco relacional SQLAlchemy.
+- CRUD de funcionarios, calendario DSR, regras de horas extras e tabelas fiscais.
+- CRUD de usuarios e perfis de acesso.
+- Ciclo de folha: criar, editar, recalcular, fechar, reabrir e excluir.
+- Auditoria, API JSON, importacao e exportacao Excel.
+- Docker Compose com aplicacao e PostgreSQL persistente.
+- Migracoes Alembic, healthchecks, seed idempotente e inicializacao resiliente.
+- Geracao e validacao de configuracao segura.
+- Backup e restauracao do PostgreSQL.
+- Workflow de integracao continua.
+
+VALIDACAO DA RELEASE
+- 24 testes automatizados aprovados.
+- Compilacao dos modulos Python aprovada.
+- Migracao inicial, alembic check, seed e downgrade validados em SQLite descartavel.
+- Healthcheck com consulta real ao banco validado pela suite local.
+- Docker/PostgreSQL configurados para validacao automatica no GitHub Actions.
+- A execucao em daemon Docker nao estava disponivel no ambiente local desta entrega.
+
+INICIALIZACAO DOCKER
+1. python scripts/prepare_env.py
+2. docker compose up -d --build
+3. acessar http://localhost:8000
+
+O usuario inicial e a senha sao gravados no arquivo .env; a senha gerada tambem e exibida uma vez no terminal.
+
+Para uso oficial, valide tabelas legais, calendario, convencoes coletivas e resultados com os responsaveis contabeis e juridicos.

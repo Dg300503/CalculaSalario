@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Nova competência DSR' if mode == 'create' else 'Editar competência DSR' }} | Folha de Pagamentos{% endblock %}
+{% block content %}
+{% set fd = form_data if form_data is defined else {} %}
+<div class="page-heading"><div><span class="eyebrow">Calendário DSR</span><h1>{{ 'Nova competência' if mode == 'create' else 'Editar competência' }}</h1><p>Use o calendário aplicável ao estabelecimento e aos feriados locais.</p></div></div>
+<form method="post" class="card form-card" action="{{ '/calendario-dsr/novo' if mode == 'create' else '/calendario-dsr/' ~ calendar.id ~ '/editar' }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<section class="form-section"><div class="form-grid">
+  <label class="field col-4"><span>Competência *</span><input type="month" name="competence" value="{{ fd.get('competence', calendar.competence|iso_month) }}" required></label>
+  <label class="field col-4"><span>Dias úteis *</span><input type="number" name="workdays" min="0" step="1" value="{{ fd.get('workdays', calendar.workdays or 0) }}" required></label>
+  <label class="field col-4"><span>Domingos e feriados *</span><input type="number" name="sundays_holidays" min="0" step="1" value="{{ fd.get('sundays_holidays', calendar.sundays_holidays or 0) }}" required></label>
+  <label class="field col-12"><span>Observação</span><textarea name="observation">{{ fd.get('observation', calendar.observation or '') }}</textarea></label>
+</div></section>
+<div class="form-actions"><a class="button button-secondary" href="/calendario-dsr">Cancelar</a><button class="button button-primary" type="submit">Salvar competência</button></div>
+</form>
+{% endblock %}

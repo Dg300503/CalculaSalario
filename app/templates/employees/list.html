@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Funcionários | Folha de Pagamentos{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><span class="eyebrow">Cadastros</span><h1>Funcionários</h1><p>Salário, jornada, dependentes e descontos padrão usados nos cálculos.</p></div>
+  {% if current_user.role in ['admin', 'operator'] %}<a class="button button-primary" href="/funcionarios/novo">Novo funcionário</a>{% endif %}
+</div>
+
+<div class="toolbar">
+  <form class="filters" method="get">
+    <label class="field"><span>Busca</span><input name="q" value="{{ q }}" placeholder="Nome, matrícula, CPF ou cargo"></label>
+    <label class="field"><span>Situação</span><select name="status"><option value="active" {{ 'selected' if status == 'active' }}>Ativos</option><option value="inactive" {{ 'selected' if status == 'inactive' }}>Inativos</option><option value="all" {{ 'selected' if status == 'all' }}>Todos</option></select></label>
+    <button class="button button-secondary" type="submit">Filtrar</button>
+  </form>
+</div>
+
+<section class="card">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Matrícula</th><th>Funcionário</th><th>Cargo</th><th class="text-right">Salário bruto</th><th class="text-right">Horas/mês</th><th class="text-center">Dependentes</th><th>Situação</th><th></th></tr></thead>
+      <tbody>
+      {% for employee in employees %}
+        <tr>
+          <td>{{ employee.registration_code or '-' }}</td>
+          <td><strong>{{ employee.name }}</strong>{% if employee.cpf %}<div class="text-muted">{{ employee.cpf }}</div>{% endif %}</td>
+          <td>{{ employee.job_title or '-' }}</td>
+          <td class="text-right strong">{{ employee.gross_salary|brl }}</td>
+          <td class="text-right">{{ employee.monthly_hours|number_br(3) }}</td>
+          <td class="text-center">{{ employee.dependents }}</td>
+          <td><span class="badge badge-{{ 'active' if employee.active else 'inactive' }}">{{ 'Ativo' if employee.active else 'Inativo' }}</span></td>
+          <td class="text-right">
+            <div class="actions">
+              {% if current_user.role in ['admin', 'operator'] %}<a class="button button-secondary button-small" href="/funcionarios/{{ employee.id }}/editar">Editar</a>{% endif %}
+              {% if current_user.role == 'admin' %}
+              <form class="inline-form" method="post" action="/funcionarios/{{ employee.id }}/excluir" data-confirm="Excluir {{ employee.name }}? Esta ação só será permitida se não houver folhas vinculadas.">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button button-danger button-small" type="submit">Excluir</button>
+              </form>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+      {% else %}<tr><td colspan="8" class="empty-cell">Nenhum funcionário encontrado.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

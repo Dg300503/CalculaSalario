@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Nova tabela' if mode == 'create' else 'Editar tabela' }} | Folha de Pagamentos{% endblock %}
+{% block content %}
+{% set fd = form_data if form_data is defined else {} %}
+<div class="page-heading"><div><span class="eyebrow">{{ config.title }}</span><h1>{{ 'Nova tabela' if mode == 'create' else 'Editar tabela' }}</h1><p>Cadastre a vigência e, em seguida, as faixas de cálculo.</p></div></div>
+<form method="post" class="card form-card" action="{{ '/tabelas/' ~ config.kind ~ '/nova' if mode == 'create' else '/tabelas/' ~ config.kind ~ '/' ~ version.id ~ '/editar' }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<section class="form-section"><div class="form-grid">
+  <label class="field col-6"><span>Nome *</span><input name="name" value="{{ fd.get('name', version.name or '') }}" required></label>
+  <label class="field col-3"><span>Válida a partir de *</span><input type="date" name="valid_from" value="{{ fd.get('valid_from', version.valid_from|iso_date) }}" required></label>
+  <label class="field col-3"><span>Válida até</span><input type="date" name="valid_to" value="{{ fd.get('valid_to', version.valid_to|iso_date) }}"></label>
+  <label class="field col-12"><span>URL da fonte oficial</span><input type="url" name="source_url" value="{{ fd.get('source_url', version.source_url or '') }}"></label>
+  <label class="field col-12"><span>Observações</span><textarea name="notes">{{ fd.get('notes', version.notes or '') }}</textarea></label>
+  <div class="checkbox-field col-3"><input id="active" type="checkbox" name="active" {{ 'checked' if (fd.get('active') if form_data is defined else version.active) }}><label for="active">Tabela ativa</label></div>
+</div></section>
+<div class="form-actions"><a class="button button-secondary" href="/tabelas/{{ config.kind }}">Cancelar</a><button class="button button-primary" type="submit">Salvar tabela</button></div>
+</form>
+{% endblock %}

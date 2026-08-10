@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Nova faixa' if mode == 'create' else 'Editar faixa' }} | Folha de Pagamentos{% endblock %}
+{% block content %}
+{% set fd = form_data if form_data is defined else {} %}
+<div class="page-heading"><div><span class="eyebrow">{{ version.name }}</span><h1>{{ 'Nova faixa' if mode == 'create' else 'Editar faixa' }}</h1><p>As faixas são avaliadas pela posição e pelos limites informados.</p></div></div>
+<form method="post" class="card form-card" action="{{ '/tabelas/' ~ config.kind ~ '/' ~ version.id ~ '/faixas/nova' if mode == 'create' else '/tabelas/' ~ config.kind ~ '/faixas/' ~ bracket.id ~ '/editar' }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<section class="form-section"><div class="form-grid">
+  <label class="field col-3"><span>Posição *</span><input type="number" min="1" step="1" name="position" value="{{ fd.get('position', bracket.position or 1) }}" required></label>
+  {% if config.kind == 'inss' %}
+    <label class="field col-3"><span>Valor mínimo *</span><input type="number" min="0" step="0.01" name="min_value" value="{{ fd.get('min_value', bracket.min_value or 0) }}" required></label>
+    <label class="field col-3"><span>Valor máximo *</span><input type="number" min="0" step="0.01" name="max_value" value="{{ fd.get('max_value', bracket.max_value or 0) }}" required></label>
+    <label class="field col-3"><span>Alíquota *</span><div class="input-group"><input type="number" min="0" step="0.001" name="rate" value="{{ fd.get('rate', (bracket.rate or 0) * 100) }}" required><span class="input-suffix">%</span></div></label>
+    <label class="field col-4"><span>Contribuição acumulada no teto *</span><input type="number" min="0" step="0.01" name="max_contribution" value="{{ fd.get('max_contribution', bracket.max_contribution or 0) }}" required><small>Valor máximo acumulado até o fim desta faixa.</small></label>
+  {% elif config.kind == 'irrf' %}
+    <label class="field col-3"><span>Valor mínimo *</span><input type="number" min="0" step="0.01" name="min_value" value="{{ fd.get('min_value', bracket.min_value or 0) }}" required></label>
+    <label class="field col-3"><span>Valor máximo</span><input type="number" min="0" step="0.01" name="max_value" value="{{ fd.get('max_value', bracket.max_value if bracket.max_value is not none else '') }}"><small>Deixe vazio para a última faixa sem limite.</small></label>
+    <label class="field col-3"><span>Alíquota *</span><div class="input-group"><input type="number" min="0" step="0.001" name="rate" value="{{ fd.get('rate', (bracket.rate or 0) * 100) }}" required><span class="input-suffix">%</span></div></label>
+    <label class="field col-4"><span>Parcela a deduzir *</span><input type="number" min="0" step="0.01" name="deduction" value="{{ fd.get('deduction', bracket.deduction or 0) }}" required></label>
+  {% else %}
+    <label class="field col-3"><span>Rendimento mínimo *</span><input type="number" min="0" step="0.01" name="min_income" value="{{ fd.get('min_income', bracket.min_income or 0) }}" required></label>
+    <label class="field col-3"><span>Rendimento máximo *</span><input type="number" min="0" step="0.01" name="max_income" value="{{ fd.get('max_income', bracket.max_income or 0) }}" required></label>
+    <label class="field col-4"><span>Limite fixo da redução</span><input type="number" min="0" step="0.01" name="flat_cap" value="{{ fd.get('flat_cap', bracket.flat_cap if bracket.flat_cap is not none else '') }}"><small>Use para a faixa que reduz o imposto até um valor máximo fixo.</small></label>
+    <label class="field col-4"><span>Constante da fórmula</span><input type="number" min="0" step="0.01" name="formula_constant" value="{{ fd.get('formula_constant', bracket.formula_constant if bracket.formula_constant is not none else '') }}"></label>
+    <label class="field col-4"><span>Fator da fórmula</span><div class="input-group"><input type="number" min="0" step="0.0001" name="formula_factor" value="{{ fd.get('formula_factor', (bracket.formula_factor * 100) if bracket.formula_factor is not none else '') }}"><span class="input-suffix">%</span></div><small>Redução = constante − fator × rendimento.</small></label>
+  {% endif %}
+</div></section>
+<div class="form-actions"><a class="button button-secondary" href="/tabelas/{{ config.kind }}">Cancelar</a><button class="button button-primary" type="submit">Salvar faixa</button></div>
+</form>
+{% endblock %}

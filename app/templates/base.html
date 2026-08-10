@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>{% block title %}Folha de Pagamentos{% endblock %}</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar" aria-label="Navegação principal">
+    <a class="brand" href="/">
+      <span class="brand-mark">FP</span>
+      <span><span class="brand-title">Folha de Pagamentos</span><span class="brand-subtitle">Cálculo, DSR e tributos</span></span>
+    </a>
+
+    <div class="nav-section">Operação</div>
+    <a class="nav-link {{ 'active' if section == 'dashboard' else '' }}" href="/"><span class="nav-icon">▦</span> Painel</a>
+    <a class="nav-link {{ 'active' if section == 'payrolls' else '' }}" href="/folhas"><span class="nav-icon">▤</span> Folhas</a>
+    <a class="nav-link {{ 'active' if section == 'employees' else '' }}" href="/funcionarios"><span class="nav-icon">●</span> Funcionários</a>
+
+    <div class="nav-section">Regras de negócio</div>
+    <a class="nav-link {{ 'active' if section == 'dsr' else '' }}" href="/calendario-dsr"><span class="nav-icon">◫</span> Calendário DSR</a>
+    <a class="nav-link {{ 'active' if section == 'overtime' else '' }}" href="/regras-horas-extras"><span class="nav-icon">◷</span> Horas extras</a>
+    <a class="nav-link {{ 'active' if section == 'tax_inss' else '' }}" href="/tabelas/inss"><span class="nav-icon">%</span> INSS</a>
+    <a class="nav-link {{ 'active' if section == 'tax_irrf' else '' }}" href="/tabelas/irrf"><span class="nav-icon">%</span> IRRF</a>
+    <a class="nav-link {{ 'active' if section == 'tax_reduction' else '' }}" href="/tabelas/reducao-irrf"><span class="nav-icon">−</span> Redução IRRF</a>
+    <a class="nav-link {{ 'active' if section == 'tax_parameters' else '' }}" href="/tabelas/parametros-irrf"><span class="nav-icon">⚙</span> Parâmetros IRRF</a>
+
+    {% if current_user and current_user.role == 'admin' %}
+    <div class="nav-section">Administração</div>
+    <a class="nav-link {{ 'active' if section == 'users' else '' }}" href="/usuarios"><span class="nav-icon">♙</span> Usuários</a>
+    <a class="nav-link {{ 'active' if section == 'audit' else '' }}" href="/auditoria"><span class="nav-icon">◎</span> Auditoria</a>
+    {% endif %}
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="btn btn-secondary mobile-menu" type="button" data-menu-toggle aria-label="Abrir menu">☰</button>
+        <div class="topbar-title">{% block topbar %}Gestão da folha{% endblock %}</div>
+      </div>
+      <div class="user-box">
+        <a class="account-link" href="/minha-conta/senha" title="Alterar senha">
+          <span class="user-name">{{ current_user.full_name if current_user else '' }}</span>
+          <span class="user-role">{{ {'admin':'Administrador','operator':'Operador','viewer':'Consulta'}.get(current_user.role, '') if current_user else '' }}</span>
+        </a>
+        <form action="/logout" method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="btn btn-secondary btn-sm" type="submit">Sair</button>
+        </form>
+      </div>
+    </header>
+
+    <div class="content">
+      {% for item in flashes %}<div class="alert alert-{{ item.category }}" role="status">{{ item.message }}</div>{% endfor %}
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+</div>
+<script src="/static/app.js"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

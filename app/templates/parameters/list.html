@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Parâmetros IRRF | Folha de Pagamentos{% endblock %}
+{% block content %}
+<div class="page-heading"><div><span class="eyebrow">Deduções mensais</span><h1>Parâmetros IRRF</h1><p>Dedução por dependente e limite mensal do desconto simplificado.</p></div>{% if current_user.role in ['admin','operator'] %}<a class="button button-primary" href="/tabelas/parametros-irrf/novo">Novo conjunto</a>{% endif %}</div>
+<section class="card"><div class="table-wrap"><table>
+<thead><tr><th>Conjunto</th><th>Vigência</th><th class="text-right">Dedução por dependente</th><th class="text-right">Desconto simplificado</th><th>Status</th><th>Fonte</th><th></th></tr></thead>
+<tbody>{% for item in items %}<tr>
+<td><strong>{{ item.name }}</strong>{% if item.notes %}<div class="text-muted">{{ item.notes }}</div>{% endif %}</td><td>{{ item.valid_from|date_br }} a {{ item.valid_to|date_br if item.valid_to else 'sem término' }}</td><td class="text-right">{{ item.dependent_deduction|brl }}</td><td class="text-right strong">{{ item.simplified_discount_limit|brl }}</td><td><span class="badge badge-{{ 'active' if item.active else 'inactive' }}">{{ 'Ativo' if item.active else 'Inativo' }}</span></td><td>{% if item.source_url %}<a class="text-link" target="_blank" rel="noopener" href="{{ item.source_url }}">Abrir ↗</a>{% else %}-{% endif %}</td>
+<td class="text-right"><div class="actions">{% if current_user.role in ['admin','operator'] %}<a class="button button-secondary button-small" href="/tabelas/parametros-irrf/{{ item.id }}/editar">Editar</a>{% endif %}{% if current_user.role == 'admin' %}<form class="inline-form" method="post" action="/tabelas/parametros-irrf/{{ item.id }}/excluir" data-confirm="Excluir este conjunto de parâmetros?"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button button-danger button-small">Excluir</button></form>{% endif %}</div></td>
+</tr>{% else %}<tr><td colspan="7" class="empty-cell">Nenhum parâmetro cadastrado.</td></tr>{% endfor %}</tbody>
+</table></div></section>
+{% endblock %}
