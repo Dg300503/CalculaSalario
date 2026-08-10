@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [[ -r /usr/local/lib/calcula-salario/common.sh ]]; then
+    # shellcheck source=/dev/null
+    source /usr/local/lib/calcula-salario/common.sh
+else
+    # shellcheck source=lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh"
+fi
+
+[[ $# -eq 1 ]] || die "uso: calcula-salario-rollback VERSAO"
+target_version="$1"
+validate_version "${target_version}"
+require_root
+require_commands docker flock curl
+ensure_layout
+require_runtime_files
+acquire_lock
+
+target_image="calcula-salario:${target_version}"
+docker image inspect "${target_image}" >/dev/null 2>&1 || die "imagem ausente: ${target_image}"
+current_version="$(env_value CALCULA_SALARIO_IMAGE_TAG)"
+[[ -n "${current_version}" ]] || die "versão atual não definida"
+if [[ "${current_version}" == "${target_version}" ]] && wait_for_health; then
+    log "Rollback idempotente: ${target_version} já está saudável"
+    exit 0
+fi
+
+if is_service_running db; then
+    CALCULA_SALARIO_LOCK_HELD=1 /usr/local/sbin/calcula-salario-backup --lock-held >/dev/null
+fi
+set_env_value CALCULA_SALARIO_IMAGE_TAG "${target_version}"
+if ! compose up -d --no-build; then
+    set_env_value CALCULA_SALARIO_IMAGE_TAG "${current_version}"
+    compose up -d --no-build || true
+    die "falha ao recriar serviços; versão anterior restaurada no ambiente"
+fi
+if ! wait_for_health; then
+    set_env_value CALCULA_SALARIO_IMAGE_TAG "${current_version}"
+    compose up -d --no-build || true
+    wait_for_health || true
+    die "healthcheck falhou; tentativa de retorno para ${current_version} executada"
+fi
+log "Rollback de imagem concluído: ${current_version} -> ${target_version}"
+

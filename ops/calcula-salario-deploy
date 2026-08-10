@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [[ -r /usr/local/lib/calcula-salario/common.sh ]]; then
+    # shellcheck source=/dev/null
+    source /usr/local/lib/calcula-salario/common.sh
+else
+    # shellcheck source=lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh"
+fi
+
+[[ $# -eq 2 ]] || die "uso: calcula-salario-deploy VERSAO SHA"
+version="$1"
+commit_sha="$2"
+validate_version "${version}"
+validate_sha "${commit_sha}"
+require_root
+caller="${SUDO_USER:-root}"
+[[ "${caller}" == "root" || "${caller}" == "github-runner-calcula-salario" || "${caller}" == "nauter" ]] \
+    || die "usuário não autorizado: ${caller}"
+require_commands docker git flock curl awk mktemp
+ensure_layout
+acquire_lock
+
+if [[ ! -d "${SRC_DIR}/.git" ]]; then
+    [[ ! -e "${SRC_DIR}" ]] || die "${SRC_DIR} existe e não é um clone Git"
+    git clone --no-checkout "${REPOSITORY_URL}" "${SRC_DIR}"
+fi
+
+git -C "${SRC_DIR}" fetch --force --prune origin \
+    "+refs/heads/main:refs/remotes/origin/main" \
+    "refs/tags/v${version}:refs/tags/v${version}"
+tag_sha="$(git -C "${SRC_DIR}" rev-list -n 1 "v${version}")"
+[[ "${tag_sha}" == "${commit_sha}" ]] || die "tag v${version} não aponta para o SHA informado"
+git -C "${SRC_DIR}" merge-base --is-ancestor "${commit_sha}" origin/main \
+    || die "SHA não pertence ao histórico de main"
+git -C "${SRC_DIR}" checkout --detach --force "${commit_sha}"
+[[ "$(tr -d '[:space:]' <"${SRC_DIR}/VERSION")" == "${version}" ]] || die "VERSION não corresponde à tag"
+require_runtime_files
+
+image="calcula-salario:${version}"
+if docker image inspect "${image}" >/dev/null 2>&1; then
+    image_sha="$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "${image}")"
+    [[ "${image_sha}" == "${commit_sha}" ]] || die "tag de imagem existente aponta para outro SHA"
+else
+    log "Construindo ${image} no srvinfra"
+    docker build --pull \
+        --label "org.opencontainers.image.version=${version}" \
+        --label "org.opencontainers.image.revision=${commit_sha}" \
+        --tag "${image}" "${SRC_DIR}"
+fi
+
+current_version="$(env_value CALCULA_SALARIO_IMAGE_TAG)"
+if [[ "${current_version}" == "${version}" ]] && is_service_running app && wait_for_health; then
+    running_image="$(docker inspect --format '{{.Config.Image}}' "$(compose ps -q app)")"
+    [[ "${running_image}" == "${image}" ]] || die "container saudável executa imagem inesperada: ${running_image}"
+    log "Deploy idempotente: ${version} já está saudável"
+    exit 0
+fi
+
+can_restore_previous=0
+if [[ -n "${current_version}" && "${current_version}" != "${version}" ]] \
+    && docker image inspect "calcula-salario:${current_version}" >/dev/null 2>&1; then
+    can_restore_previous=1
+fi
+
+if is_service_running db; then
+    log "Criando backup anterior ao deploy"
+    CALCULA_SALARIO_LOCK_HELD=1 /usr/local/sbin/calcula-salario-backup --lock-held >/dev/null
+fi
+
+set_env_value CALCULA_SALARIO_IMAGE_TAG "${version}"
+if ! compose up -d --no-build; then
+    if [[ "${can_restore_previous}" -eq 1 ]]; then
+        set_env_value CALCULA_SALARIO_IMAGE_TAG "${current_version}"
+        compose up -d --no-build || true
+    fi
+    die "Docker Compose falhou; ambiente anterior restaurado quando disponível"
+fi
+if ! wait_for_health; then
+    if [[ "${can_restore_previous}" -eq 1 ]]; then
+        set_env_value CALCULA_SALARIO_IMAGE_TAG "${current_version}"
+        compose up -d --no-build || true
+        wait_for_health || true
+    fi
+    die "healthcheck falhou; tentativa de retorno executada"
+fi
+
+container_id="$(compose ps -q app)"
+running_image="$(docker inspect --format '{{.Config.Image}}' "${container_id}")"
+running_sha="$(docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "${container_id}")"
+[[ "${running_image}" == "${image}" ]] || die "imagem efetiva inesperada: ${running_image}"
+[[ "${running_sha}" == "${commit_sha}" ]] || die "SHA efetivo inesperado"
+printf '%s %s %s\n' "$(date --iso-8601=seconds)" "${version}" "${commit_sha}" >"${STATE_DIR}/${version}.deployed"
+chmod 0600 "${STATE_DIR}/${version}.deployed"
+log "Deploy concluído: versão ${version}, SHA ${commit_sha}"

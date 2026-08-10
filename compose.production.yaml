@@ -1,0 +1,64 @@
+name: calcula-salario
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: "${POSTGRES_DB:?POSTGRES_DB não definida}"
+      POSTGRES_USER: "${POSTGRES_USER:?POSTGRES_USER não definida}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD não definida}"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+
+  app:
+    image: "calcula-salario:${CALCULA_SALARIO_IMAGE_TAG:?CALCULA_SALARIO_IMAGE_TAG não definida}"
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${CALCULA_SALARIO_BIND_IP:-192.168.100.15}:${APP_PORT:-5181}:8000"
+    environment:
+      APP_ENV: production
+      HOST: "0.0.0.0"
+      PORT: "8000"
+      SECRET_KEY: "${SECRET_KEY:?SECRET_KEY não definida}"
+      HTTPS_ONLY: "${HTTPS_ONLY:-false}"
+      ADMIN_USERNAME: "${ADMIN_USERNAME:-admin}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:?ADMIN_PASSWORD não definida}"
+      SEED_DEMO_DATA: "${SEED_DEMO_DATA:-false}"
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: "${POSTGRES_DB:?POSTGRES_DB não definida}"
+      DB_USER: "${POSTGRES_USER:?POSTGRES_USER não definida}"
+      DB_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD não definida}"
+      DB_CONNECT_TIMEOUT: "${DB_CONNECT_TIMEOUT:-10}"
+      DB_WAIT_TIMEOUT: "${DB_WAIT_TIMEOUT:-60}"
+      DB_WAIT_INTERVAL: "${DB_WAIT_INTERVAL:-2}"
+      DB_POOL_SIZE: "${DB_POOL_SIZE:-5}"
+      DB_MAX_OVERFLOW: "${DB_MAX_OVERFLOW:-10}"
+      DB_POOL_RECYCLE: "${DB_POOL_RECYCLE:-1800}"
+      RUN_MIGRATIONS: "${RUN_MIGRATIONS:-true}"
+      SEED_ON_STARTUP: "${SEED_ON_STARTUP:-true}"
+      AUTO_INIT_DB: "false"
+      WEB_CONCURRENCY: "${WEB_CONCURRENCY:-1}"
+      PROXY_HEADERS: "${PROXY_HEADERS:-false}"
+      FORWARDED_ALLOW_IPS: "${FORWARDED_ALLOW_IPS:-127.0.0.1}"
+    init: true
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 20s
+
+volumes:
+  postgres_data:
+    name: calcula_salario_postgres_data
+

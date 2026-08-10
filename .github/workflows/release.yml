@@ -1,0 +1,83 @@
+name: Release de produção
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    if: ${{ !github.event.release.draft && !github.event.release.prerelease }}
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      commit_sha: ${{ steps.release.outputs.commit_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.release.tag_name }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Validar Release, tag, versão e ancestralidade
+        id: release
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]
+          version="${BASH_REMATCH[1]}"
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          commit_sha="$(git rev-parse HEAD)"
+          [[ "$(git rev-list -n 1 "$RELEASE_TAG")" == "$commit_sha" ]]
+          git merge-base --is-ancestor "$commit_sha" origin/main
+          [[ "$(tr -d '[:space:]' < VERSION)" == "$version" ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "commit_sha=$commit_sha" >> "$GITHUB_OUTPUT"
+      - name: Instalar dependências
+        run: python -m pip install -r requirements-dev.txt
+      - name: Validar qualidade e testes
+        run: |
+          ruff check app tests scripts migrations
+          ruff format --check app tests scripts migrations
+          python -m pytest -q --cov=app --cov-report=term-missing --cov-fail-under=80
+          pip-audit -r requirements.txt
+      - name: Validar migrations
+        env:
+          DATABASE_URL: sqlite:////tmp/calcula_salario_release.db
+        run: |
+          rm -f /tmp/calcula_salario_release.db
+          alembic upgrade head
+          alembic check
+      - name: Validar Bash e ShellCheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes shellcheck
+          find docker ops -type f \( -name '*.sh' -o -perm -u+x \) -print0 | xargs -0 -r -n1 bash -n
+          find docker ops -type f \( -name '*.sh' -o -perm -u+x \) -print0 | xargs -0 -r shellcheck --external-sources --source-path=SCRIPTDIR
+      - name: Validar build Docker
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+          COMMIT_SHA: ${{ steps.release.outputs.commit_sha }}
+        run: |
+          docker build \
+            --label "org.opencontainers.image.version=$VERSION" \
+            --label "org.opencontainers.image.revision=$COMMIT_SHA" \
+            --tag "calcula-salario:$VERSION" .
+
+  deploy:
+    needs: validate
+    runs-on: [self-hosted, linux, x64, centrasa-prod]
+    environment: production
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.validate.outputs.version }}
+      COMMIT_SHA: ${{ needs.validate.outputs.commit_sha }}
+    steps:
+      - name: Executar contrato root-owned
+        run: sudo /usr/local/sbin/calcula-salario-deploy "$VERSION" "$COMMIT_SHA"

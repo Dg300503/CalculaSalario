@@ -215,12 +215,14 @@ CalculaSalario/
 ## Documentação
 
 - `docs/ARQUITETURA.md`: arquitetura e componentes.
+- `docs/GOVERNANCA_INFRAESTRUTURA.md`: governança, estados de confiança e contrato de produção.
 - `docs/DOCKER.md`: implantação e operação Docker/PostgreSQL.
 - `docs/PIPELINE_DOCKER.md`: pipeline de implementação no servidor Docker.
 - `docs/MANUTENCAO_APLICACAO.md`: rotina de manutenção técnica e funcional.
 - `docs/REGRAS_NEGOCIO.md`: fórmulas e regras da folha.
 - `docs/MANUAL_USUARIO.md`: operação do sistema.
 - `docs/VALIDACAO.md`: testes e validações da release.
+- `ops/INSTALL.md`: bootstrap, deploy root-owned e runner dedicado no `srvinfra`.
 
 ## Segurança
 

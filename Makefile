@@ -1,4 +1,4 @@
-.PHONY: setup up down destroy restart logs ps test migrations health backup
+.PHONY: setup up down destroy restart logs ps test lint format-check audit quality migrations health backup
 
 setup:
 	python scripts/prepare_env.py
@@ -23,6 +23,19 @@ ps:
 
 test:
 	python -m pytest -q
+
+lint:
+	ruff check app tests scripts migrations
+
+format-check:
+	ruff format --check app tests scripts migrations
+
+audit:
+	pip-audit -r requirements.txt
+
+quality: lint format-check
+	python -m pytest -q --cov=app --cov-report=term-missing --cov-fail-under=80
+	pip-audit -r requirements.txt
 
 migrations:
 	alembic upgrade head

@@ -46,7 +46,10 @@ python -m app
 Executar os testes:
 
 ```bash
-python -m pytest -q
+python -m pytest -q --cov=app --cov-report=term-missing --cov-fail-under=80
+ruff check app tests scripts migrations
+ruff format --check app tests scripts migrations
+pip-audit -r requirements.txt
 ```
 
 Aplicar e validar migrations:
@@ -76,7 +79,7 @@ docker compose config --quiet
 - Preserve compatibilidade com Python 3.12.
 - Mantenha as regras de negócio em funções pequenas e testáveis, preferencialmente em `app/calculations.py`.
 - Ao alterar comportamento, adicione ou atualize testes em `tests/`.
-- Antes de finalizar uma alteração, execute `python -m pytest -q`.
+- Antes de finalizar uma alteração, execute testes com cobertura mínima de 80%, Ruff e `pip-audit` conforme os comandos acima.
 - Ao alterar modelos ou o esquema, execute também `alembic check`.
 - Nunca altere migrations que possam ter sido aplicadas; crie uma nova revisão Alembic.
 - Preserve o histórico das regras tributárias e de horas extras criando novas versões por vigência.

@@ -53,11 +53,12 @@ O estado deve qualificar a evidência, não a intenção. Um recurso presente no
 | Migrations Alembic no entrypoint | Versionado | `docker/entrypoint.sh` e `migrations/`. |
 | Testes e integração PostgreSQL no CI | Versionado | `.github/workflows/ci.yml`. |
 | Backup e restore PostgreSQL manuais | Versionado | `scripts/docker_db.py`. |
-| Formatação, cobertura e auditoria de dependências no CI | Pendente | Gates ainda não existem no workflow. |
-| Validação Bash e ShellCheck | Pendente | O entrypoint existe, mas o CI ainda não executa esses gates. |
-| Workflow de Release SemVer | Pendente | Não existe workflow de produção no repositório. |
-| Runner dedicado de produção | Pendente | Exige decisão e sessão administrativa no host. |
-| Deploy, backup, restore e rollback root-owned | Pendente | Scripts e regras sudoers ainda não existem. |
+| Formatação, cobertura e auditoria de dependências no CI | Versionado | Gates definidos em `.github/workflows/ci.yml`; falta execução no GitHub. |
+| Validação Bash e ShellCheck | Versionado | Gates no CI e validação reproduzível executada no `srvinfra`. |
+| Compose de produção com imagem versionada | Versionado | `compose.production.yaml` renderizado no `srvinfra` sem iniciar serviços. |
+| Workflow de Release SemVer | Versionado | `.github/workflows/release.yml`; falta publicar e executar a primeira Release. |
+| Runner dedicado de produção | Versionado | Instalador e contrato definidos; falta registro e serviço no host. |
+| Deploy, backup, restore e rollback root-owned | Versionado | Scripts em `ops/`; falta instalar e testar como root no host. |
 | Destino `srvinfra` em `192.168.100.15` | Verificado | Hostname e endereço confirmados por sessão SSH em 2026-08-10. |
 | Portainer no host, sem stack do CalculaSalario | Pendente | Porta 9443 observada e ausência da stack informada pelo responsável; falta inspeção via Docker com `sudo`. |
 | Restore drill, rollback e testes de falha | Pendente | Exigem ambiente isolado e evidência operacional. |
@@ -70,11 +71,13 @@ produção:
 
 | Verificação | Resultado |
 |---|---|
-| `pytest` com cobertura | 24 testes aprovados; cobertura total de 80%; aviso de transição futura de `httpx` para `httpx2`. |
+| `pytest` com cobertura | 28 testes aprovados; cobertura total de 80,28%; aviso de transição futura de `httpx` para `httpx2`. |
 | `ruff check app tests scripts migrations` | Aprovado, sem violações. |
 | `pip-audit -r requirements.txt` | Aprovado após atualização das dependências vulneráveis. |
-| `ruff format --check app tests scripts migrations` | Pendente; 28 arquivos preexistentes exigem formatação. |
-| Docker Compose | Não executado; Docker não está disponível na estação local. |
+| `ruff format --check app tests scripts migrations` | Aprovado após baseline mecânica isolada no commit `f7ffb72`. |
+| Bash `-n` | Aprovado no Bash do `srvinfra`, com scripts enviados apenas por stdin. |
+| ShellCheck | Aprovado no `srvinfra` com pacote Debian extraído em diretório temporário sem `sudo`. |
+| Compose de produção | `docker compose config --quiet` aprovado no `srvinfra`, sem iniciar containers ou criar volume. |
 
 Os testes locais foram executados com Python 3.14. A confirmação oficial de
 compatibilidade permanece a execução do CI e da imagem com Python 3.12.
@@ -443,10 +446,10 @@ responsáveis, não inferidos pela automação.
 | Demanda | Estado | Dono | Risco | Dependências | Evidência esperada | Revalidar em |
 |---|---|---|---|---|---|---|
 | Validar host, porta 5181 e HTTP sem proxy | Pendente | Nauter Daguier | Alto | Acesso ao `srvinfra` | Inventário e healthcheck pela URL por IP | A definir |
-| Consolidar lint, formato, cobertura e auditoria no CI | Pendente | Nauter Daguier | Médio | Escolha das ferramentas e limiar | Workflow verde em PR | A definir |
-| Incluir Bash e ShellCheck no CI | Pendente | Nauter Daguier | Médio | ShellCheck no runner hospedado | Workflow rejeita script inválido | A definir |
-| Implementar validação de Release, tag, `VERSION` e SHA | Pendente | Nauter Daguier | Alto | Política SemVer | Releases válidas e inválidas testadas | A definir |
-| Adaptar Compose para imagem versionada em produção | Pendente | Nauter Daguier | Alto | Contrato do host | Compose renderizado sem build e deploy de teste | A definir |
+| Consolidar lint, formato, cobertura e auditoria no CI | Versionado | Nauter Daguier | Médio | Publicação da branch | Workflow verde em PR/main | A definir |
+| Incluir Bash e ShellCheck no CI | Versionado | Nauter Daguier | Médio | Publicação da branch | Workflow verde e rejeição de script inválido | A definir |
+| Implementar validação de Release, tag, `VERSION` e SHA | Versionado | Nauter Daguier | Alto | Primeira Release | Releases válidas e inválidas testadas | A definir |
+| Adaptar Compose para imagem versionada em produção | Versionado | Nauter Daguier | Alto | Bootstrap do host | Compose renderizado e deploy de teste | A definir |
 | Instalar runner dedicado | Pendente | Nauter Daguier | Alto | Host, GitHub Environment e token efêmero | Serviço, labels e job controlado | A definir |
 | Instalar deploy e sudoers root-owned | Pendente | Nauter Daguier | Crítico | Revisão de segurança | Permissões, validações e testes negativos | A definir |
 | Implementar lock, backup, restore e rollback root-owned | Pendente | Nauter Daguier | Crítico | Paths, retenção e janela | Testes de sucesso, falha e concorrência | A definir |
@@ -468,8 +471,7 @@ executar a governança de produção sem suposições arriscadas:
 2. janela de mudança e canal de comunicação de incidentes;
 3. instalação do `age` no `srvinfra` e no `t001521`, seguida da geração local da chave;
 4. ambiente disponível para restore drill e simulações de falha;
-5. plano para aplicar a formatação Ruff aos 28 arquivos preexistentes sem misturar a mudança mecânica com alterações funcionais;
-6. opcionalmente, criação do registro A `calcula-salario.centrasa.corp`.
+5. opcionalmente, criação do registro A `calcula-salario.centrasa.corp`.
 
 Até essas respostas existirem, é possível evoluir e testar CI e scripts em
 ambiente isolado, mas não instalar runner ou sudoers nem executar deploy de
