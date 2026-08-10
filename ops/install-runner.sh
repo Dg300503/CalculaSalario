@@ -64,4 +64,3 @@ chmod 0440 "${sudoers_file}"
 visudo -cf "${sudoers_file}"
 
 echo "Runner instalado. Confirme no GitHub as labels self-hosted, linux, x64 e centrasa-prod."
-

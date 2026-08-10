@@ -80,4 +80,3 @@ if id github-runner-calcula-salario >/dev/null 2>&1; then
 fi
 
 echo "Bootstrap instalado. Nenhum container ou volume foi criado por este comando."
-

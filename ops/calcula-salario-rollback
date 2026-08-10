@@ -44,4 +44,3 @@ if ! wait_for_health; then
     die "healthcheck falhou; tentativa de retorno para ${current_version} executada"
 fi
 log "Rollback de imagem concluído: ${current_version} -> ${target_version}"
-
