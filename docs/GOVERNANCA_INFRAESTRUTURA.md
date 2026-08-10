@@ -45,7 +45,7 @@ O estado deve qualificar a evidência, não a intenção. Um recurso presente no
 
 | Item | Estado | Evidência ou pendência |
 |---|---|---|
-| Aplicação Python 3.12, FastAPI e Uvicorn | Verificado | Imagem `calcula-salario:1.1.0` construída e saudável no `srvinfra`. |
+| Aplicação Python 3.12, FastAPI e Uvicorn | Verificado | Imagem `calcula-salario:1.1.1` construída e saudável no `srvinfra`. |
 | Compose com `app`, `db` e volume `postgres_data` | Verificado | Serviços executados por `compose.production.yaml`; persistência comprovada após restart. |
 | PostgreSQL 17 sem porta publicada | Verificado | `postgres:17-alpine` saudável e acessível apenas pela rede Compose. |
 | Healthchecks da aplicação e do banco | Verificado | Aplicação e banco saudáveis antes e após backup, restart e restore drill. |
@@ -55,15 +55,15 @@ O estado deve qualificar a evidência, não a intenção. Um recurso presente no
 | Backup e restore PostgreSQL root-owned | Verificado | Backup validado no host e restore concluído em PostgreSQL descartável isolado. |
 | Formatação, cobertura e auditoria de dependências no CI | Verificado | PR #2, execução GitHub Actions `31421145978`, aprovada. |
 | Validação Bash e ShellCheck | Verificado | PR #2 e validação reproduzível executada no `srvinfra`. |
-| Compose de produção com imagem versionada | Verificado | Imagem `calcula-salario:1.1.0`, bind `192.168.100.15:5181` e volume nomeado observados. |
-| Workflow de Release SemVer | Verificado | Release `v1.1.0`, execução `31425477416`, concluída com deploy idempotente. |
+| Compose de produção com imagem versionada | Verificado | Imagem `calcula-salario:1.1.1`, bind `192.168.100.15:5181` e volume nomeado observados. |
+| Workflow de Release SemVer | Verificado | Releases `v1.1.0` e `v1.1.1`; execução `31426661570` concluiu o deploy da PATCH. |
 | Runner dedicado de produção | Verificado | Runner `2.336.0`, serviço systemd ativo e habilitado, labels de produção e acessos negativos testados. |
-| Deploy, backup e restore root-owned | Verificado | Instalação, idempotência, lock, backup e restore drill comprovados no host. |
-| Rollback root-owned | Versionado | Comando instalado; falta ensaio entre duas imagens saudáveis. |
+| Deploy, backup, restore e rollback root-owned | Verificado | Instalação, idempotência, lock, backups, restore drill e rollback comprovados no host. |
+| Rollback root-owned | Verificado | Retorno `1.1.1` para `1.1.0` e redeploy para `1.1.1` concluídos com healthcheck. |
 | Destino `srvinfra` em `192.168.100.15` | Verificado | Hostname e endereço confirmados por sessão SSH em 2026-08-10. |
 | Portainer no host, sem stack anterior do CalculaSalario | Verificado | Inventário Docker privilegiado confirmou Portainer e ausência de recursos anteriores do projeto. |
 | Restore drill isolado | Verificado | PostgreSQL 17 sem rede, porta ou volume restaurou migration e usuário; container e plaintext removidos. |
-| Rollback entre imagens | Pendente | Exige a imagem PATCH `1.1.1` saudável antes do retorno ensaiado para `1.1.0`. |
+| Rollback entre imagens | Verificado | Imagem `1.1.0` retomada com o mesmo volume; produção devolvida à `1.1.1` saudável. |
 | Exportação de backup criptografado | Verificado | `.backup.age` e checksum exportados como `root:nauter 0640`; dump em claro permaneceu `root:root 0600`. |
 | Backup criptografado fora do host | Verificado | Transferência, checksum, descriptografia, assinatura `PGDMP` e restore isolado comprovados. |
 
@@ -116,6 +116,9 @@ Inspeção SSH somente leitura registrada antes de qualquer alteração:
 | Lock e idempotência | Segunda manutenção rejeitada pelo lock; mesma versão saudável não recriou serviços. |
 | Runner | Serviço systemd ativo/habilitado; sem Docker, ambiente ou backup; sudoers validado pelo `visudo`. |
 | Release | Execução `31425477416` aprovada; job no host chamou somente o deploy root-owned e foi idempotente. |
+| Release PATCH | Execução `31426661570` aprovou a `v1.1.1`; deploy terminou com SHA `42517200346483e3ce6805d5a02827bd63f10b30`. |
+| Rollback real | Às 17:05, `1.1.1` retornou para `1.1.0`, SHA `c6dbb9c640a7501845a38f7af6367d6a1eca88b5`, preservando `calcula_salario_postgres_data`. |
+| Retomada da produção | Às 17:06, o deploy root-owned devolveu a aplicação à `1.1.1`; healthcheck externo e página de login responderam com HTTP 200. |
 
 ## 3. Acesso SSH e administração
 
@@ -245,8 +248,10 @@ build, troca atômica do ambiente, Compose sem build na etapa de subida,
 healthcheck e imagem efetivamente executada. Repetir a mesma versão saudável
 deve ser idempotente.
 
-Este fluxo foi `Verificado` pela Release `v1.1.0`, execução `31425477416`. O job
-no host executou somente o comando root-owned e registrou deploy idempotente.
+Este fluxo foi `Verificado` pelas Releases `v1.1.0` e `v1.1.1`, execuções
+`31425477416` e `31426661570`. O job no host executou somente o comando
+root-owned; a PATCH foi implantada e posteriormente participou do ensaio real
+de rollback e retomada da produção.
 
 ## 6. Contrato do host
 
@@ -472,9 +477,9 @@ host ou teste reproduzível. A próxima revisão operacional foi definida para
 | Demanda | Estado | Dono | Risco | Dependências | Evidência esperada | Revalidar em |
 |---|---|---|---|---|---|---|
 | Validar host, porta 5181 e HTTP sem proxy | Verificado | Nauter Daguier | Alto | Acesso ao `srvinfra` | Inventário, login e healthcheck pelo IP | 2026-09-10 |
-| Consolidar lint, formato, cobertura e auditoria no CI | Verificado | Nauter Daguier | Médio | Publicação da branch | Workflows verdes nos PRs #2 a #4 | 2026-09-10 |
+| Consolidar lint, formato, cobertura e auditoria no CI | Verificado | Nauter Daguier | Médio | Publicação da branch | Workflows verdes nos PRs #2 a #5 | 2026-09-10 |
 | Incluir Bash e ShellCheck no CI | Verificado | Nauter Daguier | Médio | Publicação da branch | Gates verdes e validação reproduzível no host | 2026-09-10 |
-| Implementar validação de Release, tag, `VERSION` e SHA | Verificado | Nauter Daguier | Alto | Primeira Release | Execução `31425477416` aprovada | 2026-09-10 |
+| Implementar validação de Release, tag, `VERSION` e SHA | Verificado | Nauter Daguier | Alto | Primeira Release | Execuções `31425477416` e `31426661570` aprovadas | 2026-09-10 |
 | Adaptar Compose para imagem versionada em produção | Verificado | Nauter Daguier | Alto | Bootstrap do host | Imagem, bind, volume e healthcheck observados | 2026-09-10 |
 | Instalar runner dedicado | Verificado | Nauter Daguier | Alto | Token efêmero | Serviço, labels e job controlado aprovados | 2026-09-10 |
 | Instalar deploy e sudoers root-owned | Verificado | Nauter Daguier | Crítico | Revisão de segurança | Permissões e testes negativos aprovados | 2026-09-10 |
@@ -483,7 +488,7 @@ host ou teste reproduzível. A próxima revisão operacional foi definida para
 | Testar idempotência e lock concorrente | Verificado | Nauter Daguier | Alto | Produção assistida | Logs locais e resultado da Release | 2026-09-10 |
 | Testar healthcheck falho e conflito real de tag | Pendente | Nauter Daguier | Alto | Homologação descartável | Falhas simuladas sem impacto na produção | 2026-08-17 |
 | Executar restore drill isolado | Verificado | Nauter Daguier | Crítico | Backup validado | Migration e usuário restaurados sem acesso à produção | 2026-09-10 |
-| Executar rollback de imagem | Pendente | Nauter Daguier | Crítico | Imagens `1.1.0` e `1.1.1` saudáveis | Retorno e redeploy com healthcheck | 2026-08-17 |
+| Executar rollback de imagem | Verificado | Nauter Daguier | Crítico | Imagens `1.1.0` e `1.1.1` saudáveis | Retorno à `1.1.0` e redeploy da `1.1.1` com healthcheck | 2026-09-10 |
 | Criar backup criptografado no `t001521` | Verificado | Bernardo Garcia Marques | Crítico | `age`, chave e SCP | Checksum, descriptografia e restore comprovados | 2026-09-10 |
 | Definir custódia e rotação de credenciais | Pendente | Nauter Daguier | Crítico | Responsáveis e cofre | Procedimento aprovado sem expor segredo | 2026-08-17 |
 | Automatizar retenção de backups e logs | Pendente | Nauter Daguier | Alto | Capacidade e requisitos legais | Política e expurgo testado em alvos descartáveis | 2026-08-17 |
@@ -492,22 +497,22 @@ host ou teste reproduzível. A próxima revisão operacional foi definida para
 
 ## 12. Pendências posteriores à primeira implantação
 
-Bootstrap, deploy, runner, backup e restore drill foram concluídos. Permanecem:
+Bootstrap, deploy, runner, backup, restore drill e rollback foram concluídos.
+Permanecem:
 
-1. testar rollback real depois da publicação da imagem `1.1.1`;
-2. definir cofre, rotação de credenciais e canal de incidentes;
-3. automatizar retenção e agendamento da cópia externa;
-4. criar homologação descartável para falhas de healthcheck e conflito de tag;
-5. opcionalmente, criar `calcula-salario.centrasa.corp`, sem alterar o domínio raiz.
+1. definir cofre, rotação de credenciais e canal de incidentes;
+2. automatizar retenção e agendamento da cópia externa;
+3. criar homologação descartável para falhas de healthcheck e conflito de tag;
+4. opcionalmente, criar `calcula-salario.centrasa.corp`, sem alterar o domínio raiz.
 
 Essas pendências não invalidam a primeira implantação, mas não devem ser
 promovidas para `Verificado` sem a evidência indicada na tabela.
 
 ## 13. Checklist de aceite
 
-- [x] Branches e Pull Requests #2, #3 e #4 identificados e integrados.
+- [x] Branches e Pull Requests #2 a #5 identificados e integrados.
 - [x] CI, lint, formato, Bash, ShellCheck, testes, cobertura e auditoria aprovados.
-- [x] Release `v1.1.0` aponta para commit de `main` e coincide com `VERSION` daquela tag.
+- [x] Releases `v1.1.0` e `v1.1.1` apontam para commits de `main` e coincidem com `VERSION` das tags.
 - [x] Backup validado foi criado antes e depois das manutenções assistidas.
 - [x] Imagem contém versão e SHA esperados.
 - [x] Serviços `app` e `db` estão saudáveis, com porta e volume esperados.
@@ -515,7 +520,7 @@ promovidas para `Verificado` sem a evidência indicada na tabela.
 - [x] Login e senha alterada persistiram após restart; dados estruturais foram preservados.
 - [x] Lock concorrente falhou antes de qualquer alteração.
 - [x] Restore drill isolado foi testado e totalmente removido.
-- [ ] Rollback real entre `1.1.1` e `1.1.0` foi testado.
+- [x] Rollback real de `1.1.1` para `1.1.0` e retomada da `1.1.1` foram testados.
 - [x] Logs locais e do GitHub inspecionados sem segredos ou conteúdo de negócio.
 - [x] Responsáveis, substituto, pendências e revisão em `2026-09-10` registrados.
 - [x] Evidências registradas sem dados pessoais ou financeiros.
