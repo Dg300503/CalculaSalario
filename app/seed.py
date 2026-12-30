@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .calculations import apply_calculation
+from .contagem_2027 import cadastrar_calendario
 from .models import (
     AppSetting,
     DsrCalendar,
@@ -72,6 +73,11 @@ def ensure_admin(session: Session) -> User:
 
 def seed_database(session: Session) -> None:
     ensure_admin(session)
+    if not session.get(AppSetting, "dsr_contagem_2027"):
+        cadastrar_calendario(session)
+        session.add(AppSetting(key="dsr_contagem_2027", value="1"))
+        session.commit()
+
     if session.get(AppSetting, "seeded_business_data_v1"):
         return
 
