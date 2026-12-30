@@ -13,6 +13,7 @@ from app.calculations import (
     validate_irrf_brackets,
     validate_irrf_reduction_brackets,
 )
+from app.contagem_2027 import totais
 from app.database import SessionLocal
 from app.models import (
     DsrCalendar,
@@ -31,6 +32,10 @@ def conferir(db: Session, competencia: date, pagamento: date) -> list[str]:
     dsr = db.scalar(select(DsrCalendar).where(DsrCalendar.competence == competencia))
     if not dsr or dsr.workdays <= 0 or dsr.sundays_holidays < 0:
         pendencias.append("DSR ausente ou inválido")
+    elif competencia.year == 2027:
+        esperado = totais(competencia.month)
+        if (dsr.workdays, dsr.sundays_holidays) != esperado:
+            pendencias.append(f"DSR diverge de Contagem (úteis, descansos) {esperado}")
 
     for modelo, nome, referencia, validar in (
         (OvertimeRule, "Horas extras", competencia, None),
