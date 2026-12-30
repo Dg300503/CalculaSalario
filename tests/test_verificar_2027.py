@@ -23,5 +23,6 @@ def test_pagamento_no_ano_seguinte(clean_database):
         db.flush()
         itens = conferir(db, dezembro, date(2027, 1, 5))
         assert any(item.startswith("IRRF vigente desde 2026") for item in itens)
-        assert not any(item.startswith(("INSS", "DSR", "Horas extras")) for item in itens)
+        prefixos = ("INSS", "DSR", "Horas extras")
+        assert not any(item.startswith(prefixos) for item in itens)
         assert not db.dirty
